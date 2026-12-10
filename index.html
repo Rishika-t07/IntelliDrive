@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IntelliDrive | Driver Safety Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+<div class="dashboard">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="logo">
+            <div class="logo-icon">ID</div>
+            <div>
+                <h2>IntelliDrive</h2>
+                <span>SMART SAFETY SYSTEM</span>
+            </div>
+        </div>
+
+        <div class="nav-title">MAIN MENU</div>
+
+        <nav>
+            <a href="#" class="nav-link active">◫ <span>Overview</span></a>
+            <a href="#" class="nav-link">◉ <span>Live Monitoring</span></a>
+            <a href="#" class="nav-link">⌁ <span>Driver Analysis</span></a>
+            <a href="#" class="nav-link">◈ <span>AI Detection</span></a>
+            <a href="#" class="nav-link">⚠ <span>Alerts</span></a>
+        </nav>
+
+        <div class="nav-title">MANAGEMENT</div>
+
+        <nav>
+            <a href="#" class="nav-link">▤ <span>Session History</span></a>
+            <a href="#" class="nav-link">▥ <span>Analytics</span></a>
+            <a href="#" class="nav-link">⚙ <span>Settings</span></a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="system-card">
+                <div class="system-dot"></div>
+                <div>
+                    <strong>System Status</strong>
+                    <p>AI System Ready</p>
+                </div>
+            </div>
+
+            <div class="profile">
+                <div class="avatar">JK</div>
+                <div>
+                    <strong>Driver Profile</strong>
+                    <p>Monitoring User</p>
+                </div>
+            </div>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- HEADER -->
+        <header class="topbar">
+
+            <div>
+                <h1>Driver Safety Overview</h1>
+                <p>Real-time AI-powered driver monitoring system</p>
+            </div>
+
+            <div class="top-actions">
+                <div class="system-status">
+                    <span class="green-dot"></span>
+                    System Online
+                </div>
+
+                <button class="icon-button" aria-label="Notifications">♧</button>
+
+                <div class="date">
+                    <strong>INTELLIDRIVE</strong>
+                    <span>SAFETY MONITOR</span>
+                </div>
+            </div>
+
+        </header>
+
+
+        <!-- SESSION BAR -->
+        <section class="session-bar">
+            <div>
+                <span class="small-label">CURRENT SESSION</span>
+                <h3>Driver Monitoring Session #001</h3>
+            </div>
+
+            <div class="session-info">
+                <div>
+                    <span class="small-label">SESSION STATUS</span>
+                    <strong class="live-text">● Monitoring Active</strong>
+                </div>
+
+                <button class="stop-button">Stop Session</button>
+            </div>
+        </section>
+
+
+        <!-- STAT CARDS -->
+        <section class="stats-grid">
+
+            <div class="stat-card">
+                <div class="stat-heading">
+                    <span>Attention Score</span>
+                    <span class="stat-icon blue">◉</span>
+                </div>
+                <h2>95<span>/100</span></h2>
+                <p class="positive">Excellent attention level</p>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-heading">
+                    <span>Driver Status</span>
+                    <span class="stat-icon green">✓</span>
+                </div>
+                <h2 class="green-text">Alert</h2>
+                <p>Driver is attentive</p>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-heading">
+                    <span>Risk Level</span>
+                    <span class="stat-icon green">◇</span>
+                </div>
+                <h2 class="green-text">Low</h2>
+                <p>Normal driving behaviour</p>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-heading">
+                    <span>Active Alerts</span>
+                    <span class="stat-icon orange">⚠</span>
+                </div>
+                <h2>00</h2>
+                <p>No active warnings</p>
+            </div>
+
+        </section>
+
+
+        <!-- MAIN MONITORING AREA -->
+        <section class="monitoring-grid">
+
+            <!-- CAMERA -->
+            <div class="panel camera-panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Live Driver Monitoring</h3>
+                        <p>AI-powered camera surveillance</p>
+                    </div>
+
+                    <span class="live-badge">● LIVE</span>
+                </div>
+
+                <div class="camera-screen">
+                    <div class="camera-placeholder">
+                        <div class="camera-symbol">◎</div>
+                        <h3>Camera Feed</h3>
+                        <p>Waiting for camera connection...</p>
+                    </div>
+
+                    <div class="camera-overlay">
+                        <span>CAM 01</span>
+                        <span>AI VISION ENABLED</span>
+                    </div>
+                </div>
+
+                <div class="camera-footer">
+                    <div>
+                        <span class="green-dot"></span>
+                        Camera Status: Ready
+                    </div>
+                    <span>OpenCV + MediaPipe</span>
+                </div>
+
+            </div>
+
+
+            <!-- DRIVER ANALYSIS -->
+            <div class="panel analysis-panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Driver Analysis</h3>
+                        <p>Behaviour detection results</p>
+                    </div>
+                    <span class="ai-label">AI ENGINE</span>
+                </div>
+
+                <div class="analysis-item">
+                    <div class="analysis-icon">👁</div>
+                    <div class="analysis-info">
+                        <strong>Eye Status</strong>
+                        <span>Open</span>
+                    </div>
+                    <span class="status-good">Normal</span>
+                </div>
+
+                <div class="analysis-item">
+                    <div class="analysis-icon">◉</div>
+                    <div class="analysis-info">
+                        <strong>Drowsiness</strong>
+                        <span>Eye closure detection</span>
+                    </div>
+                    <span class="status-good">Not Detected</span>
+                </div>
+
+                <div class="analysis-item">
+                    <div class="analysis-icon">↗</div>
+                    <div class="analysis-info">
+                        <strong>Head Position</strong>
+                        <span>Head direction</span>
+                    </div>
+                    <span class="status-good">Forward</span>
+                </div>
+
+                <div class="analysis-item">
+                    <div class="analysis-icon">⌕</div>
+                    <div class="analysis-info">
+                        <strong>Visual Distraction</strong>
+                        <span>Road attention</span>
+                    </div>
+                    <span class="status-good">Normal</span>
+                </div>
+
+                <div class="analysis-item">
+                    <div class="analysis-icon">▣</div>
+                    <div class="analysis-info">
+                        <strong>Mobile Phone</strong>
+                        <span>YOLO object detection</span>
+                    </div>
+                    <span class="status-good">Not Detected</span>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- BOTTOM SECTION -->
+        <section class="bottom-grid">
+
+            <!-- RISK ASSESSMENT -->
+            <div class="panel risk-panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Risk Assessment</h3>
+                        <p>Overall driver safety evaluation</p>
+                    </div>
+                </div>
+
+                <div class="risk-content">
+
+                    <div class="risk-circle">
+                        <div>
+                            <h2>95</h2>
+                            <span>SAFETY SCORE</span>
+                        </div>
+                    </div>
+
+                    <div class="risk-details">
+                        <span class="risk-low">LOW RISK</span>
+                        <h3>Safe Driving</h3>
+                        <p>The driver is currently showing normal driving behaviour.</p>
+                    </div>
+
+                </div>
+
+                <div class="risk-legend">
+                    <span><i class="green-bg"></i> Low Risk</span>
+                    <span><i class="orange-bg"></i> Medium Risk</span>
+                    <span><i class="red-bg"></i> High Risk</span>
+                </div>
+
+            </div>
+
+
+            <!-- ALERT SYSTEM -->
+            <div class="panel alert-panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Emergency Alert System</h3>
+                        <p>Multi-level warning mechanism</p>
+                    </div>
+                    <span class="ai-label">3 LEVELS</span>
+                </div>
+
+                <div class="alert-level">
+                    <div class="level-number">01</div>
+                    <div>
+                        <strong>Level 1 – Audio Alert</strong>
+                        <p>Initial warning sound</p>
+                    </div>
+                    <span class="level-status">Standby</span>
+                </div>
+
+                <div class="alert-level">
+                    <div class="level-number">02</div>
+                    <div>
+                        <strong>Level 2 – Visual Alert</strong>
+                        <p>Stronger sound and dashboard warning</p>
+                    </div>
+                    <span class="level-status">Standby</span>
+                </div>
+
+                <div class="alert-level">
+                    <div class="level-number">03</div>
+                    <div>
+                        <strong>Level 3 – Emergency</strong>
+                        <p>Vibration and emergency assistance</p>
+                    </div>
+                    <span class="level-status">Standby</span>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- HISTORY TABLE -->
+        <section class="panel history-panel">
+
+            <div class="panel-header">
+                <div>
+                    <h3>Recent Monitoring Activity</h3>
+                    <p>Latest driver monitoring events</p>
+                </div>
+                <a href="#">View All →</a>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>EVENT</th>
+                            <th>TIME</th>
+                            <th>DETECTION</th>
+                            <th>RISK LEVEL</th>
+                            <th>STATUS</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <tr>
+                            <td>Normal Driving</td>
+                            <td>10:30 AM</td>
+                            <td>AI Monitoring</td>
+                            <td><span class="risk-tag low">Low</span></td>
+                            <td>Normal</td>
+                        </tr>
+
+                        <tr>
+                            <td>Eye Monitoring</td>
+                            <td>10:28 AM</td>
+                            <td>EAR Detection</td>
+                            <td><span class="risk-tag low">Low</span></td>
+                            <td>Normal</td>
+                        </tr>
+
+                        <tr>
+                            <td>Head Position</td>
+                            <td>10:25 AM</td>
+                            <td>Head Pose</td>
+                            <td><span class="risk-tag low">Low</span></td>
+                            <td>Normal</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+            <footer>
+        IntelliDrive © 2026 | AI-Powered Driver Safety and Emergency Assistance
+    </footer>
+
+</main>
+</div>
+
+<script src="js/script.js"></script>
+
+</body>
+</html>
