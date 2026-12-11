@@ -1,12 +1,59 @@
 
-// ==================================
+// ==========================================
 // INTELLIDRIVE - DASHBOARD JAVASCRIPT
-// ==================================
+// Flask Backend Integration
+// ==========================================
 
-// 1. SIDEBAR NAVIGATION
+// 1. BACKEND CONFIGURATION
 
+const API_URL = "http://127.0.0.1:5000";
+
+let monitoringActive = null;
+let dashboardData = null;
+let connectionWarningShown = false;
+let notificationPanelOpen = false;
+
+
+// 2. HTML ELEMENTS
 
 const navLinks = document.querySelectorAll(".nav-link");
+
+const stopButton = document.querySelector(".stop-button");
+const liveText = document.querySelector(".live-text");
+
+const statCards = document.querySelectorAll(
+    ".stats-grid .stat-card"
+);
+
+const attentionScore = statCards[0]?.querySelector("h2");
+const driverStatus = statCards[1]?.querySelector("h2");
+const riskLevel = statCards[2]?.querySelector("h2");
+const alertCount = statCards[3]?.querySelector("h2");
+
+const riskCircleScore = document.querySelector(
+    ".risk-circle h2"
+);
+
+const riskLabel = document.querySelector(".risk-low");
+
+const riskDescription = document.querySelector(
+    ".risk-details p"
+);
+
+const alertLevels = document.querySelectorAll(
+    ".alert-panel .alert-level"
+);
+
+const historyBody = document.querySelector(
+    ".history-panel tbody"
+);
+
+const notificationButton = document.querySelector(
+    ".icon-button"
+);
+
+
+// 3. SIDEBAR NAVIGATION
 
 const sections = [
     document.querySelector(".main-content"),
@@ -47,62 +94,8 @@ navLinks.forEach((link, index) => {
 });
 
 
-// 2. MONITORING SESSION
+// 4. NOTIFICATION PANEL
 
-const stopButton = document.querySelector(".stop-button");
-const liveText = document.querySelector(".live-text");
-
-let monitoringActive = true;
-
-stopButton.addEventListener("click", function() {
-
-    if (monitoringActive) {
-
-        monitoringActive = false;
-
-        liveText.textContent = "● Monitoring Stopped";
-        liveText.style.color = "#ef4444";
-
-        stopButton.textContent = "Start Session";
-
-    } else {
-
-        monitoringActive = true;
-
-        liveText.textContent = "● Monitoring Active";
-        liveText.style.color = "#22c55e";
-
-        stopButton.textContent = "Stop Session";
-    }
-
-});
-
-
-// 3. NOTIFICATION BUTTON
-
-const notificationButton = document.querySelector(".icon-button");
-
-notificationButton.addEventListener("click", function() {
-
-    alert("IntelliDrive: No new safety notifications.");
-
-});
-
-
-// 4. CONSOLE MESSAGE
-
-console.log("IntelliDrive Dashboard Loaded Successfully!");
-console.log("Waiting for AI monitoring connection...");
-
-
-// ======================================
-// 5. INTELLIDRIVE ALERT SYSTEM
-// ======================================
-
-// Store notifications
-let notifications = [];
-
-// Create notification panel
 const notificationPanel = document.createElement("div");
 
 notificationPanel.id = "notification-panel";
@@ -113,6 +106,8 @@ notificationPanel.style.cssText = `
     top: 85px;
     right: 25px;
     width: 320px;
+    max-height: 400px;
+    overflow-y: auto;
     padding: 20px;
     background: #111c2e;
     color: white;
@@ -122,128 +117,582 @@ notificationPanel.style.cssText = `
     box-shadow: 0 10px 30px rgba(0,0,0,0.4);
 `;
 
-notificationPanel.innerHTML = `
-    <h3>Notifications</h3>
-    <p id="notification-message">
-        No new safety notifications.
-    </p>
-    <button id="clear-notifications">
-        Clear Notifications
-    </button>
+const notificationTitle = document.createElement("h3");
+notificationTitle.textContent = "Safety Notifications";
+
+const notificationMessage = document.createElement("div");
+notificationMessage.id = "notification-message";
+
+const closeNotification = document.createElement("button");
+closeNotification.textContent = "Close";
+closeNotification.style.cssText = `
+    margin-top: 12px;
+    padding: 8px 15px;
+    cursor: pointer;
 `;
+
+notificationPanel.append(
+    notificationTitle,
+    notificationMessage,
+    closeNotification
+);
 
 document.body.appendChild(notificationPanel);
 
+if (notificationButton) {
 
-// Open and close notification panel
-notificationButton.addEventListener("click", function() {
+    notificationButton.addEventListener("click", () => {
 
-    notificationPanel.style.display =
-        notificationPanel.style.display === "none"
-        ? "block"
-        : "none";
+        notificationPanelOpen = !notificationPanelOpen;
 
-});
+        notificationPanel.style.display =
+            notificationPanelOpen ? "block" : "none";
 
+    });
 
-// Clear notifications
-document.getElementById("clear-notifications")
-.addEventListener("click", function() {
+}
 
-    notifications = [];
+closeNotification.addEventListener("click", () => {
 
-    document.getElementById("notification-message")
-    .textContent = "No new safety notifications.";
-
+    notificationPanelOpen = false;
     notificationPanel.style.display = "none";
 
 });
 
 
-// Active alert count
-const alertCount = document.querySelector(
-    ".stats-grid .stat-card:nth-child(4) h2"
-);
+// 5. FETCH DASHBOARD DATA FROM FLASK
+
+async function fetchDashboardData() {
+
+    try {
+
+        const response = await fetch(
+            `${API_URL}/api/dashboard`
+        );
+
+        if (!response.ok) {
+            throw new Error("Dashboard API request failed");
+        }
+
+        const data = await response.json();
+
+        dashboardData = data;
+
+        monitoringActive = data.monitoring_active;
+
+        updateDashboard(data);
+
+        connectionWarningShown = false;
+
+    } catch (error) {
+
+        if (!connectionWarningShown) {
+            console.error(
+                "IntelliDrive backend connection failed:",
+                error
+            );
+
+            connectionWarningShown = true;
+        }
+
+    }
+
+}
 
 
-// Emergency alert levels
-const alertLevels = document.querySelectorAll(
-    ".alert-panel .alert-level"
-);
+// 6. UPDATE DASHBOARD ELEMENTS
+
+function updateDashboard(data) {
+
+    // Attention Score
+
+    if (attentionScore) {
+
+        const score = Number(data.attention_score);
+
+        attentionScore.replaceChildren();
+
+        attentionScore.append(
+            document.createTextNode(String(score))
+        );
+
+        const maximum = document.createElement("span");
+        maximum.textContent = "/100";
+
+        attentionScore.appendChild(maximum);
+
+    }
 
 
-// Add a new driver alert
-function addDriverAlert(level, message) {
+    // Driver Status
 
-    const alert = {
-        level: level,
-        message: message,
-        time: new Date().toLocaleTimeString()
-    };
+    if (driverStatus) {
 
-    notifications.unshift(alert);
+        driverStatus.textContent = data.driver_status;
 
-    // Update notification panel
-    document.getElementById("notification-message")
-    .innerHTML = notifications.map(item =>
-        `<p>Level ${item.level}: ${item.message}
-        <br><small>${item.time}</small></p>`
-    ).join("");
+    }
 
-    // Update active alert count
-    alertCount.textContent = notifications.length;
 
-    // Update emergency alert status
-    alertLevels.forEach((item, index) => {
+    // Risk Level
 
-        const status = item.querySelector(".level-status");
+    if (riskLevel) {
 
-        if (index + 1 === level) {
-            status.textContent = "Triggered";
-            status.style.color = "#ef4444";
+        riskLevel.textContent = data.risk_level;
+
+    }
+
+
+    // Active Alerts
+
+    if (alertCount) {
+
+        const count = Number(data.active_alerts) || 0;
+
+        alertCount.textContent = String(count).padStart(2, "0");
+
+        const alertDescription = statCards[3]?.querySelector("p");
+
+        if (alertDescription) {
+
+            alertDescription.textContent =
+                count === 0
+                    ? "No active warnings"
+                    : `${count} active warning(s)`;
+
+        }
+
+    }
+
+
+    // Risk Assessment Score
+
+    if (riskCircleScore) {
+
+        riskCircleScore.textContent = data.attention_score;
+
+    }
+
+
+    // Risk Assessment Label
+
+    if (riskLabel) {
+
+        riskLabel.textContent =
+            `${String(data.risk_level).toUpperCase()} RISK`;
+
+    }
+
+
+    // Risk Description
+
+    if (riskDescription) {
+
+        riskDescription.textContent =
+            `Current driver status: ${data.driver_status}. ` +
+            `Risk level: ${data.risk_level}.`;
+
+    }
+
+
+    // Monitoring Session Status
+
+    updateSessionDisplay(data.monitoring_active);
+
+
+    // Update Alert Levels
+
+    updateAlertLevels(data.alerts || []);
+
+
+    // Update Notification Panel
+
+    updateNotifications(data.alerts || []);
+
+
+    // Update History Table
+
+    updateHistory(data.alerts || []);
+
+}
+
+
+// 7. START / STOP MONITORING SESSION
+
+function updateSessionDisplay(active) {
+
+    monitoringActive = active;
+
+    if (liveText) {
+
+        liveText.textContent = active
+            ? "● Monitoring Active"
+            : "● Monitoring Stopped";
+
+        liveText.style.color = active
+            ? "#22c55e"
+            : "#ef4444";
+
+    }
+
+    if (stopButton) {
+
+        stopButton.textContent = active
+            ? "Stop Session"
+            : "Start Session";
+
+    }
+
+}
+
+
+if (stopButton) {
+
+    stopButton.addEventListener("click", async function() {
+
+        if (monitoringActive === null) {
+            alert("Please wait for the backend connection.");
+            return;
+        }
+
+        const newStatus = !monitoringActive;
+
+        stopButton.disabled = true;
+
+        try {
+
+            const response = await fetch(
+                `${API_URL}/api/session`,
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        active: newStatus
+                    })
+
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Session update failed");
+            }
+
+            updateSessionDisplay(result.monitoring_active);
+
+            await fetchDashboardData();
+
+        } catch (error) {
+
+            console.error("Session error:", error);
+
+            alert("Unable to update monitoring session.");
+
+        } finally {
+
+            stopButton.disabled = false;
+
         }
 
     });
 
-    // Add event to monitoring history
-    const historyBody = document.querySelector(
-        ".history-panel tbody"
-    );
-
-    const newRow = historyBody.insertRow(0);
-
-    newRow.innerHTML = `
-        <td>Driver Alert</td>
-        <td>${alert.time}</td>
-        <td>${message}</td>
-        <td><span class="risk-tag low">Alert</span></td>
-        <td>Triggered</td>
-    `;
-
-    console.log("New IntelliDrive Alert:", alert);
 }
 
 
-// Reset alert levels
-function resetDriverAlerts() {
+// 8. UPDATE EMERGENCY ALERT LEVELS
 
-    notifications = [];
+function updateAlertLevels(alerts) {
 
-    alertCount.textContent = "00";
-
-    alertLevels.forEach(item => {
+    alertLevels.forEach((item, index) => {
 
         const status = item.querySelector(".level-status");
 
-        status.textContent = "Standby";
-        status.style.color = "";
+        if (!status) return;
+
+        const triggered = alerts.some(
+            alert => alert.level === index + 1
+        );
+
+        status.textContent = triggered
+            ? "Triggered"
+            : "Standby";
+
+        status.style.color = triggered
+            ? "#ef4444"
+            : "";
 
     });
 
-    document.getElementById("notification-message")
-    .textContent = "No new safety notifications.";
-
-    notificationPanel.style.display = "none";
 }
 
-console.log("IntelliDrive Alert System Initialized!");
+
+// 9. UPDATE NOTIFICATIONS
+
+function updateNotifications(alerts) {
+
+    notificationMessage.replaceChildren();
+
+    if (!alerts.length) {
+
+        const emptyMessage = document.createElement("p");
+
+        emptyMessage.textContent =
+            "No new safety notifications.";
+
+        notificationMessage.appendChild(emptyMessage);
+
+        return;
+
+    }
+
+    alerts.forEach(alert => {
+
+        const entry = document.createElement("p");
+
+        const title = document.createElement("strong");
+
+        title.textContent =
+            `Level ${alert.level}: ${alert.message}`;
+
+        const time = document.createElement("small");
+
+        time.textContent = alert.time;
+
+        entry.append(title, document.createElement("br"), time);
+
+        entry.style.borderBottom = "1px solid #26364d";
+        entry.style.padding = "10px 0";
+
+        notificationMessage.appendChild(entry);
+
+    });
+
+}
+
+
+// 10. UPDATE MONITORING HISTORY
+
+function updateHistory(alerts) {
+
+    if (!historyBody) return;
+
+    historyBody.replaceChildren();
+
+    if (!alerts.length) {
+
+        const row = document.createElement("tr");
+
+        const cell = document.createElement("td");
+
+        cell.colSpan = 5;
+
+        cell.textContent = "No backend alerts received yet.";
+
+        row.appendChild(cell);
+
+        historyBody.appendChild(row);
+
+        return;
+
+    }
+
+    alerts.forEach(alert => {
+
+        const row = document.createElement("tr");
+
+        const risk = alert.level === 1
+            ? "Low"
+            : alert.level === 2
+                ? "Medium"
+                : "High";
+
+        const values = [
+            "Driver Alert",
+            alert.time,
+            alert.message,
+            risk,
+            "Triggered"
+        ];
+
+        values.forEach((value, index) => {
+
+            const cell = document.createElement("td");
+
+            if (index === 3) {
+
+                const tag = document.createElement("span");
+
+                tag.className =
+                    `risk-tag ${risk.toLowerCase()}`;
+
+                tag.textContent = value;
+
+                cell.appendChild(tag);
+
+            } else {
+
+                cell.textContent = value;
+
+            }
+
+            row.appendChild(cell);
+
+        });
+
+        historyBody.appendChild(row);
+
+    });
+
+}
+
+
+// 11. SEND DRIVER ALERT TO FLASK
+
+async function addDriverAlert(level, message) {
+
+    if (!Number.isInteger(level) || level < 1 || level > 3) {
+
+        console.error("Alert level must be 1, 2 or 3.");
+
+        return;
+
+    }
+
+    if (typeof message !== "string" || !message.trim()) {
+
+        console.error("Alert message cannot be empty.");
+
+        return;
+
+    }
+
+    if (!monitoringActive) {
+
+        console.warn("Monitoring is stopped.");
+
+        return;
+
+    }
+
+    try {
+
+        const response = await fetch(
+            `${API_URL}/api/alert`,
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    level: level,
+                    message: message
+                })
+
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+
+            throw new Error(result.error || "Alert submission failed");
+
+        }
+
+        console.log("IntelliDrive Alert Received:", result);
+
+        await fetchDashboardData();
+
+    } catch (error) {
+
+        console.error("Unable to send driver alert:", error);
+
+    }
+
+}
+
+
+// 12. SEND MONITORING DATA TO FLASK
+
+async function updateMonitoringData(data) {
+
+    try {
+
+        const response = await fetch(
+            `${API_URL}/api/monitoring`,
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(data)
+
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+
+            throw new Error(result.error || "Monitoring update failed");
+
+        }
+
+        await fetchDashboardData();
+
+        return result;
+
+    } catch (error) {
+
+        console.error("Monitoring data error:", error);
+
+        return null;
+
+    }
+
+}
+
+
+// 13. INITIALIZE DASHBOARD
+
+async function initializeDashboard() {
+
+    console.log("IntelliDrive Dashboard Loaded.");
+
+    console.log("Connecting to Flask Backend...");
+
+    await fetchDashboardData();
+
+    console.log(
+        "Dashboard initialization completed."
+    );
+
+}
+
+
+// 14. MAKE FUNCTIONS AVAILABLE FOR AI INTEGRATION
+
+window.addDriverAlert = addDriverAlert;
+
+window.updateMonitoringData = updateMonitoringData;
+
+window.fetchDashboardData = fetchDashboardData;
+
+
+// 15. AUTOMATIC DASHBOARD REFRESH
+
+initializeDashboard();
+
+setInterval(() => {
+
+    fetchDashboardData();
+
+}, 3000);
