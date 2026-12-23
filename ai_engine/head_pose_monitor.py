@@ -41,13 +41,9 @@ class HeadPoseMonitor:
 
         self.calibration_active = True
 
-        self.calibration_yaw = []
-        self.calibration_pitch = []
-        self.calibration_roll = []
-
-        self.stability_history = deque(
-            maxlen=core.STABILITY_FRAMES
-        )
+        # Allow up to five noisy readings among the latest 50 poses.
+        self.calibration_window = deque(maxlen=core.CALIBRATION_FRAMES + 5)
+        self.calibration_progress = 0
 
         self.yaw_history = deque(
             maxlen=core.SMOOTHING_FRAMES
@@ -77,30 +73,28 @@ class HeadPoseMonitor:
 
     def _clear_calibration_samples(self):
 
-        self.calibration_yaw.clear()
-        self.calibration_pitch.clear()
-        self.calibration_roll.clear()
-        self.stability_history.clear()
+        self.calibration_window.clear()
+        self.calibration_progress = 0
 
-    def _is_head_stable(self):
+    def _collect_neutral_pose(self, pose):
+        """Find a consistent cluster without restarting for one noisy frame."""
+        self.calibration_window.append(pose)
+        values = np.asarray(self.calibration_window, dtype=np.float64)
+        # Keep angles around +180 and -180 together for both filtering and median.
+        angles = np.unwrap(values, axis=0, period=360.0)
+        center = np.median(angles, axis=0)
+        tolerance = np.array([
+            core.MAX_STABLE_YAW_RANGE,
+            core.MAX_STABLE_PITCH_RANGE,
+            core.MAX_STABLE_ROLL_RANGE,
+        ]) / 2
+        stable = np.all(np.abs(angles - center) <= tolerance, axis=1)
+        self.calibration_progress = min(int(stable.sum()), core.CALIBRATION_FRAMES - 1)
+        if not stable[-1] or stable.sum() < core.CALIBRATION_FRAMES:
+            return None
 
-        if len(self.stability_history) < core.STABILITY_FRAMES:
-            return False
-
-        values = np.asarray(
-            self.stability_history,
-            dtype=np.float64
-        )
-
-        yaw_range = float(np.ptp(values[:, 0]))
-        pitch_range = float(np.ptp(values[:, 1]))
-        roll_range = float(np.ptp(values[:, 2]))
-
-        return (
-            yaw_range <= core.MAX_STABLE_YAW_RANGE
-            and pitch_range <= core.MAX_STABLE_PITCH_RANGE
-            and roll_range <= core.MAX_STABLE_ROLL_RANGE
-        )
+        neutral = np.median(angles[stable], axis=0)
+        return tuple(core.normalize_angle(value) for value in neutral)
 
     def _result(
         self,
@@ -120,7 +114,7 @@ class HeadPoseMonitor:
             "pose_available": pose_available,
             "calibrated": self.calibrated,
             "calibration_active": self.calibration_active,
-            "calibration_progress": len(self.calibration_yaw),
+            "calibration_progress": self.calibration_progress,
             "calibration_required": core.CALIBRATION_FRAMES,
             "yaw": yaw,
             "pitch": pitch,
@@ -151,7 +145,7 @@ class HeadPoseMonitor:
                     "Face lost. Move back into the camera view."
                 )
 
-            if self.calibration_active:
+            if self.calibration_active and self.lost_frames >= core.STABILITY_FRAMES:
                 self._clear_calibration_samples()
 
             return self._result(False)
@@ -171,7 +165,7 @@ class HeadPoseMonitor:
                     "Face landmarks unavailable. Keep your face visible."
                 )
 
-            if self.calibration_active:
+            if self.calibration_active and self.lost_frames >= core.STABILITY_FRAMES:
                 self._clear_calibration_samples()
 
             return self._result(False)
@@ -208,49 +202,14 @@ class HeadPoseMonitor:
 
         # -----------------------------------------------
         # AUTOMATIC NEUTRAL CALIBRATION
-        # Same constants and logic as original head_pose.py
         # -----------------------------------------------
 
         if self.calibration_active:
+            neutral = self._collect_neutral_pose((raw_yaw, raw_pitch, raw_roll))
+            self.status_message = "Face forward and hold still for automatic calibration."
 
-            self.stability_history.append(
-                (raw_yaw, raw_pitch, raw_roll)
-            )
-
-            if self._is_head_stable():
-
-                self.calibration_yaw.append(raw_yaw)
-                self.calibration_pitch.append(raw_pitch)
-                self.calibration_roll.append(raw_roll)
-
-                self.status_message = (
-                    "Please stay still. "
-                    "Calibrating neutral position..."
-                )
-
-            else:
-
-                self.calibration_yaw.clear()
-                self.calibration_pitch.clear()
-                self.calibration_roll.clear()
-
-                self.status_message = (
-                    "Please face the camera and keep your head still."
-                )
-
-            if len(self.calibration_yaw) >= core.CALIBRATION_FRAMES:
-
-                self.neutral_yaw = core.get_median(
-                    self.calibration_yaw
-                )
-
-                self.neutral_pitch = core.get_median(
-                    self.calibration_pitch
-                )
-
-                self.neutral_roll = core.get_median(
-                    self.calibration_roll
-                )
+            if neutral is not None:
+                self.neutral_yaw, self.neutral_pitch, self.neutral_roll = neutral
 
                 self.calibration_active = False
 

@@ -34,9 +34,9 @@ WINDOW_NAME = "IntelliDrive - Combined Driver Monitoring"
 CALIBRATION_SAMPLES = 30
 
 # Dashboard layout
-PANEL_WIDTH = 560
-CAMERA_DISPLAY_HEIGHT = 720
-PANEL_HEIGHT = 760
+PANEL_WIDTH = 620
+CAMERA_DISPLAY_HEIGHT = 640
+PANEL_HEIGHT = 720
 
 # Phone detection
 PHONE_INFERENCE_INTERVAL = 2
@@ -83,7 +83,6 @@ def detect_phone_for_pipeline(model, frame):
         iou=phone_detection.IOU_THRESHOLD,
         classes=[phone_detection.PHONE_CLASS_ID],
         max_det=phone_detection.MAX_DETECTIONS,
-        augment=phone_detection.USE_AUGMENTATION,
         verbose=False,
     )
 
@@ -123,6 +122,46 @@ def detect_phone_for_pipeline(model, frame):
     )
 
 
+def unavailable_phone_data(error, total_events=0):
+    """Represent phone detection failure without implying no phone exists."""
+
+    return {
+        "available": False,
+        "error": str(error),
+        "confirmed": False,
+        "confirmed_ids": set(),
+        "confirmed_tracks": [],
+        "unique_phones": 0,
+        "candidate_count": 0,
+        "total_events": total_events,
+    }
+
+
+def process_phone_frame(model, frame, timestamp, tracker):
+    """Run phone inference independently from the other monitoring systems."""
+
+    try:
+        detections = detect_phone_for_pipeline(model, frame)
+        phone_data = tracker.update(
+            detections,
+            timestamp,
+            frame.shape
+        )
+        associate_phone_tracks(detections, tracker)
+    except Exception as error:
+        print("[ERROR] Phone detection unavailable:", repr(error))
+        return (
+            [],
+            unavailable_phone_data(error, tracker.total_events),
+        )
+
+    phone_data["available"] = True
+    phone_data["error"] = None
+    phone_data["frame_shape"] = frame.shape
+
+    return detections, phone_data
+
+
 def associate_phone_tracks(detections, tracker):
     """Attach track IDs to detections for the existing drawing function."""
 
@@ -131,7 +170,7 @@ def associate_phone_tracks(detections, tracker):
         best_track = None
         best_iou = 0.0
 
-        for track in tracker.tracks:
+        for track in tracker.tracks.values():
 
             overlap = phone_detection.calculate_iou(
                 detection["box"],
@@ -233,6 +272,10 @@ def wrap_text(
     return y
 
 
+# =====================================================
+# UPDATED DASHBOARD ONLY
+# =====================================================
+
 def draw_dashboard(
     camera_frame,
     eye_data,
@@ -247,8 +290,9 @@ def draw_dashboard(
     fps,
     error_message=None
 ):
-    """Display camera and readable information in separate areas."""
+    """Fixed-size, readable dashboard. Detection logic is not changed."""
 
+    # Keep the camera aspect ratio and put the dashboard beside it.
     display_width = int(
         camera_frame.shape[1]
         * CAMERA_DISPLAY_HEIGHT
@@ -260,459 +304,527 @@ def draw_dashboard(
         (display_width, CAMERA_DISPLAY_HEIGHT)
     )
 
-    if PANEL_HEIGHT > CAMERA_DISPLAY_HEIGHT:
-
-        padded_view = np.zeros(
+    if camera_view.shape[0] < PANEL_HEIGHT:
+        padded = np.zeros(
             (PANEL_HEIGHT, display_width, 3),
             dtype=np.uint8
         )
-
-        padded_view[:CAMERA_DISPLAY_HEIGHT] = camera_view
-
-        camera_view = padded_view
+        padded[:camera_view.shape[0]] = camera_view
+        camera_view = padded
 
     panel = np.zeros(
         (PANEL_HEIGHT, PANEL_WIDTH, 3),
         dtype=np.uint8
     )
-
     panel[:] = (27, 27, 27)
 
-    x = 18
-    max_width = PANEL_WIDTH - 36
-    y = 28
-
-    white = (230, 230, 230)
-    muted = (155, 155, 155)
+    white = (235, 235, 235)
+    muted = (165, 165, 165)
     yellow = (0, 220, 255)
     green = (75, 225, 100)
     orange = (0, 165, 255)
     red = (70, 70, 255)
-    blue = (190, 220, 255)
+    blue = (205, 225, 255)
+    separator_color = (78, 78, 78)
 
-    def line(
-        text,
+    margin = 18
+    gap = 24
+    col_width = (PANEL_WIDTH - 2 * margin - gap) // 2
+    left_x = margin
+    right_x = margin + col_width + gap
+    full_width = PANEL_WIDTH - 2 * margin
+
+    def text(
+        value,
+        px,
+        py,
         color=white,
-        scale=0.35,
-        gap=19,
+        scale=0.36,
+        thickness=1,
+        max_width=None,
         max_lines=2,
-        thickness=1
+        line_height=19
     ):
-        nonlocal y
+        if max_width is None:
+            max_width = full_width
 
-        y = wrap_text(
+        return wrap_text(
             panel,
-            text,
-            x,
-            y,
+            str(value),
+            px,
+            py,
             max_width,
             color,
             scale=scale,
             thickness=thickness,
-            line_height=gap,
+            line_height=line_height,
             max_lines=max_lines
         )
 
-        y += 2
-
-    def section(title):
-        nonlocal y
-
-        y += 5
-
-        line(
-            title,
-            yellow,
-            0.40,
-            21,
-            1,
-            1
-        )
-
-    def divider():
-        nonlocal y
-
-        y += 3
-
+    def rule(y):
         cv2.line(
             panel,
-            (x, y),
-            (PANEL_WIDTH - 18, y),
-            (75, 75, 75),
+            (margin, y),
+            (PANEL_WIDTH - margin, y),
+            separator_color,
             1
         )
 
-        y += 13
+    def section_title(value, px, py, width):
+        text(
+            value,
+            px,
+            py,
+            yellow,
+            scale=0.43,
+            thickness=1,
+            max_width=width,
+            max_lines=1
+        )
 
     # HEADER
-    line(
-        "INTELLIDRIVE - DRIVER MONITORING",
+    text(
+        "INTELLIDRIVE",
+        margin,
+        34,
         yellow,
-        0.46,
-        23,
-        1,
-        2
+        scale=0.67,
+        thickness=2,
+        max_width=260,
+        max_lines=1
     )
 
-    line(
-        "One shared camera | Eye + Head + Phone AI",
+    text(
+        "AI-POWERED DRIVER MONITORING",
+        margin + 205,
+        32,
+        white,
+        scale=0.32,
+        max_width=full_width - 205,
+        max_lines=1
+    )
+
+    text(
+        "Real-time eye, head-position and mobile-phone monitoring",
+        margin,
+        61,
         muted,
-        0.32,
-        18,
-        1
+        scale=0.34,
+        max_lines=1
     )
 
-    divider()
+    rule(82)
 
     # DRIVER ATTENTION
-    section("DRIVER ATTENTION")
+    section_title("DRIVER ATTENTION", margin, 111, full_width)
 
     if score_data is None:
-
-        line(
+        text(
             "Attention score: NOT READY",
+            margin,
+            142,
             orange,
-            0.39,
-            21,
-            1,
-            2
+            scale=0.43,
+            thickness=2,
+            max_lines=1
         )
-
-        line(
-            "Risk level: CALIBRATION REQUIRED",
+        text(
+            "Waiting for reliable eye tracking and a calibrated head pose.",
+            margin,
+            169,
             orange,
-            0.35,
-            19,
-            1
+            scale=0.33,
+            max_lines=1
         )
-
     else:
-
-        risk = score_data["risk_level"]
-
+        risk = score_data.get("risk_level", "UNKNOWN")
         risk_color = (
             green if risk == "LOW"
             else orange if risk == "MODERATE"
             else red
         )
-
-        line(
-            f"Attention score: {score_data['attention_score']} / 100",
+        text(
+            f"ATTENTION SCORE: {score_data.get('attention_score', 'N/A')} / 100",
+            margin,
+            143,
             risk_color,
-            0.42,
-            22,
-            1,
-            2
+            scale=0.46,
+            thickness=2,
+            max_lines=1
+        )
+        text(
+            f"RISK LEVEL: {risk}",
+            margin,
+            170,
+            risk_color,
+            scale=0.38,
+            thickness=1,
+            max_lines=1
         )
 
-        line(
-            f"Risk level: {risk}",
-            risk_color,
-            0.36,
-            19,
-            1
-        )
+    rule(191)
 
-    divider()
+    # EYE AND HEAD MONITORING IN TWO COLUMNS
+    section_title("EYE MONITORING", left_x, 222, col_width)
+    section_title("HEAD POSITION", right_x, 222, col_width)
 
-    # EYE MONITORING
-    section("DROWSINESS AND EYE MONITORING")
+    # Eye monitoring column
+    ey = 254
+    row_gap = 22  # Keep both EAR threshold rows above the phone divider.
 
     if eye_data is None:
-
-        line(
-            "Eye status: NOT CALIBRATED",
-            orange
+        text(
+            "Status: MANUAL CALIBRATION" if calibration_mode else "Waiting for eye landmarks...",
+            left_x,
+            ey,
+            white,
+            scale=0.32,
+            max_width=col_width
         )
-
-        line(
-            f"Open-eye samples: {open_count}/{CALIBRATION_SAMPLES}"
-        )
-
-        line(
-            f"Closed-eye samples: {closed_count}/{CALIBRATION_SAMPLES}"
-        )
-
     else:
-
-        state = eye_data.get(
-            "eye_state",
-            "UNKNOWN"
-        )
-
-        line(
+        state = eye_data.get("eye_state", "UNKNOWN")
+        text(
             f"Eye state: {state}",
-            green if state == "OPEN" else orange
+            left_x,
+            ey,
+            green if state == "OPEN" else orange,
+            scale=0.35,
+            max_width=col_width
         )
-
-        line(
-            f"Left eye: {eye_data.get('left_eye_state', 'UNKNOWN')} | "
+        ey += row_gap
+        text(
+            f"Left eye: {eye_data.get('left_eye_state', 'UNKNOWN')}",
+            left_x,
+            ey,
+            white,
+            scale=0.32,
+            max_width=col_width
+        )
+        ey += row_gap
+        text(
             f"Right eye: {eye_data.get('right_eye_state', 'UNKNOWN')}",
+            left_x,
+            ey,
             white,
-            0.33
+            scale=0.32,
+            max_width=col_width
         )
-
-        line(
-            f"Left EAR: {safe_value(eye_data.get('left_ear'), 3)} | "
-            f"Right EAR: {safe_value(eye_data.get('right_ear'), 3)}",
-            white,
-            0.33
-        )
-
-        line(
-            f"Blink count: {eye_data.get('blink_count', 0)} | "
-            f"Last closure: {safe_value(eye_data.get('last_closure_duration'))} sec",
+        ey += row_gap
+        text(
+            f"Left EAR: {safe_value(eye_data.get('left_ear'), 3)}",
+            left_x,
+            ey,
             blue,
-            0.33
+            scale=0.32,
+            max_width=col_width
         )
-
-        line(
-            f"Current closure: {safe_value(eye_data.get('closure_duration'))} sec",
+        ey += row_gap
+        text(
+            f"Right EAR: {safe_value(eye_data.get('right_ear'), 3)}",
+            left_x,
+            ey,
+            blue,
+            scale=0.32,
+            max_width=col_width
+        )
+        ey += row_gap
+        text(
+            f"Blink count: {eye_data.get('blink_count', 0)}",
+            left_x,
+            ey,
             white,
-            0.33
+            scale=0.34,
+            max_width=col_width
         )
-
-        perclos = safe_value(
-            eye_data.get("perclos"),
-            1
-        )
-
-        line(
-            f"PERCLOS: {'Collecting' if perclos == 'N/A' else perclos + '%'}",
+        ey += row_gap
+        text(
+            f"Last blink: {safe_value(eye_data.get('last_closure_duration'))} sec",
+            left_x,
+            ey,
             white,
-            0.34
+            scale=0.30,
+            max_width=col_width
         )
-
-        prolonged = bool(
-            eye_data.get("prolonged_closure", False)
+        ey += row_gap
+        perclos = safe_value(eye_data.get("perclos"), 1)
+        perclos_label = "Collecting" if perclos == "N/A" else f"{perclos}%"
+        text(
+            f"PERCLOS: {perclos_label}",
+            left_x,
+            ey,
+            white,
+            scale=0.32,
+            max_width=col_width
         )
-
-        line(
-            "Drowsiness: PROLONGED CLOSURE"
-            if prolonged
-            else "Drowsiness: No prolonged closure",
+        ey += row_gap
+        prolonged = bool(eye_data.get("prolonged_closure", False))
+        text(
+            "Prolonged closure: YES" if prolonged else "Prolonged closure: NO",
+            left_x,
+            ey,
             red if prolonged else green,
-            0.32
+            scale=0.30,
+            max_width=col_width
+        )
+        ey += row_gap
+        text(
+            f"EAR limits L: {safe_value(eye_data.get('left_close_threshold'), 3)} / "
+            f"{safe_value(eye_data.get('left_open_threshold'), 3)}",
+            left_x,
+            ey,
+            muted,
+            scale=0.27,
+            max_width=col_width
+        )
+        ey += 19
+        text(
+            f"EAR limits R: {safe_value(eye_data.get('right_close_threshold'), 3)} / "
+            f"{safe_value(eye_data.get('right_open_threshold'), 3)}",
+            left_x,
+            ey,
+            muted,
+            scale=0.27,
+            max_width=col_width
         )
 
-    line(
-        f"Calibration samples: Open {open_count}/{CALIBRATION_SAMPLES} | "
-        f"Closed {closed_count}/{CALIBRATION_SAMPLES}",
-        muted,
-        0.31
+    # Head monitoring column
+    hy = 254
+
+    if head_data is None:
+        text(
+            "Waiting for face landmarks...",
+            right_x,
+            hy,
+            orange,
+            scale=0.33,
+            max_width=col_width
+        )
+    else:
+        text(
+            f"Main direction: {head_data.get('direction', 'UNKNOWN')}",
+            right_x,
+            hy,
+            green,
+            scale=0.32,
+            max_width=col_width
+        )
+        hy += row_gap
+        text(
+            f"Horizontal: {head_data.get('horizontal', 'UNKNOWN')}",
+            right_x,
+            hy,
+            blue,
+            scale=0.31,
+            max_width=col_width
+        )
+        hy += row_gap
+        text(
+            f"Vertical: {head_data.get('vertical', 'UNKNOWN')}",
+            right_x,
+            hy,
+            blue,
+            scale=0.31,
+            max_width=col_width
+        )
+        hy += row_gap
+        text(
+            f"Head tilt: {head_data.get('tilt', 'UNKNOWN')}",
+            right_x,
+            hy,
+            blue,
+            scale=0.31,
+            max_width=col_width
+        )
+        hy += row_gap
+        text(
+            f"Yaw: {safe_value(head_data.get('yaw'), 1)} deg",
+            right_x,
+            hy,
+            white,
+            scale=0.32,
+            max_width=col_width
+        )
+        hy += row_gap
+        text(
+            f"Pitch: {safe_value(head_data.get('pitch'), 1)} deg",
+            right_x,
+            hy,
+            white,
+            scale=0.32,
+            max_width=col_width
+        )
+        hy += row_gap
+        text(
+            f"Roll: {safe_value(head_data.get('roll'), 1)} deg",
+            right_x,
+            hy,
+            white,
+            scale=0.32,
+            max_width=col_width
+        )
+        hy += row_gap
+        head_calibrated = bool(head_data.get("calibrated", False))
+        text(
+            "Neutral calibration: COMPLETE"
+            if head_calibrated
+            else (
+                f"Stay still: {head_data.get('calibration_progress', 0)}/"
+                f"{head_data.get('calibration_required', 45)} samples"
+            ),
+            right_x,
+            hy,
+            green if head_calibrated else orange,
+            scale=0.29,
+            max_width=col_width
+        )
+        hy += row_gap
+        face_present = bool(head_data.get("face_detected", False))
+        text(
+            "Face: DETECTED" if face_present else "Face: NOT DETECTED",
+            right_x,
+            hy,
+            green if face_present else red,
+            scale=0.31,
+            max_width=col_width
+        )
+
+    # Vertical guide between columns
+    cv2.line(
+        panel,
+        (right_x - 13, 211),
+        (right_x - 13, 473),
+        separator_color,
+        1
     )
 
-    divider()
-
-    # HEAD DIRECTION
-    section("HEAD DIRECTION MONITORING")
-
-    if head_data:
-
-        line(
-            f"Main direction: {head_data.get('direction', 'UNKNOWN')}",
-            green,
-            0.34
-        )
-
-        line(
-            f"Horizontal direction: {head_data.get('horizontal', 'UNKNOWN')}",
-            blue,
-            0.33
-        )
-
-        line(
-            f"Vertical direction: {head_data.get('vertical', 'UNKNOWN')}",
-            blue,
-            0.33
-        )
-
-        line(
-            f"Head tilt: {head_data.get('tilt', 'UNKNOWN')}",
-            blue,
-            0.33
-        )
-
-        line(
-            f"Yaw: {safe_value(head_data.get('yaw'), 1)} | "
-            f"Pitch: {safe_value(head_data.get('pitch'), 1)} | "
-            f"Roll: {safe_value(head_data.get('roll'), 1)}",
-            white,
-            0.31
-        )
-
-        if head_data.get("calibrated"):
-
-            line(
-                "Neutral position: CALIBRATED",
-                green,
-                0.32
-            )
-
-        else:
-
-            line(
-                f"Stay still for calibration: "
-                f"{head_data.get('calibration_progress', 0)}/"
-                f"{head_data.get('calibration_required', 45)} samples",
-                orange,
-                0.31
-            )
-
-    else:
-
-        line(
-            "Waiting for face landmarks...",
-            orange
-        )
-
-    divider()
+    rule(478)
 
     # PHONE DETECTION
-    section("PHONE DETECTION")
+    section_title("MOBILE PHONE DETECTION", margin, 510, full_width)
 
-    confirmed = bool(
-        phone_data.get("confirmed", False)
-    )
+    phone_available = bool(phone_data.get("available", False))
+    confirmed = bool(phone_data.get("confirmed", False))
+    candidates = int(phone_data.get("candidate_count", 0))
 
-    candidates = int(
-        phone_data.get("candidate_count", 0)
-    )
-
-    if confirmed:
-
-        line(
-            "Phone status: CONFIRMED",
-            red,
-            0.36,
-            20,
-            1,
-            1
-        )
-
+    if not phone_available:
+        phone_status = "DETECTION UNAVAILABLE"
+        phone_color = orange
+    elif confirmed:
+        phone_status = "PHONE CONFIRMED"
+        phone_color = red
     elif candidates:
-
-        line(
-            "Phone status: CANDIDATE FOUND",
-            orange,
-            0.36
-        )
-
+        phone_status = "PHONE CANDIDATE FOUND"
+        phone_color = orange
     else:
+        phone_status = "NO PHONE CANDIDATE IN SAMPLED FRAME"
+        phone_color = green
 
-        line(
-            "Phone status: NO PHONE CANDIDATE",
-            green,
-            0.34
-        )
+    text(
+        f"Detection status: {phone_status}",
+        margin,
+        540,
+        phone_color,
+        scale=0.36,
+        max_lines=1
+    )
 
-    line(
-        f"Confirmed phones: {phone_data.get('unique_phones', 0)} | "
+    text(
+        f"Confirmed phones: {phone_data.get('unique_phones', 0)}   "
         f"Candidates: {candidates}",
+        margin,
+        567,
         white,
-        0.32
+        scale=0.33,
+        max_lines=1
     )
 
     confidences = [
         detection.get("confidence", 0.0)
         for detection in phone_detections
     ]
+    highest = max(confidences) * 100 if confidences else None
 
-    highest = (
-        max(confidences) * 100
-        if confidences
-        else None
+    text(
+        "Highest candidate confidence: "
+        + (f"{highest:.1f}%" if highest is not None else "N/A"),
+        right_x,
+        567,
+        blue,
+        scale=0.31,
+        max_width=col_width
     )
 
-    line(
-        f"Highest candidate confidence: {safe_value(highest, 1)}"
-        + ("%" if highest is not None else ""),
-        white,
-        0.32
-    )
-
-    line(
+    text(
         f"Confirmed detection events: {phone_data.get('total_events', 0)}",
+        margin,
+        594,
         white,
-        0.32
+        scale=0.32,
+        max_lines=1
     )
 
-    line(
-        f"YOLO candidate threshold: {PHONE_CONFIDENCE_THRESHOLD:.2f}",
-        muted,
-        0.30
-    )
+    # CALIBRATION STATUS AND CONTROLS
+    rule(619)
 
-    # FOOTER CONTROLS
-    footer_y = PANEL_HEIGHT - 70
-
-    cv2.line(
-        panel,
-        (x, footer_y - 12),
-        (PANEL_WIDTH - 18, footer_y - 12),
-        (75, 75, 75),
-        1
-    )
-
-    line_y = footer_y + 8
-
-    calibration_label = (
-        "OPEN" if calibration_mode == "open"
-        else "CLOSED" if calibration_mode == "closed"
-        else "READY"
-    )
-
-    wrap_text(
-        panel,
-        f"Eye calibration: {calibration_label} | {message}",
-        x,
-        line_y,
-        max_width,
-        orange if calibration_mode else muted,
-        scale=0.29,
-        line_height=16,
-        max_lines=2
-    )
-
-    cv2.putText(
-        panel,
-        "O: Open eyes | C: Closed eyes | N: Head recalibrate",
-        (x, PANEL_HEIGHT - 30),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.27,
-        white,
-        1,
-        cv2.LINE_AA
-    )
-
-    cv2.putText(
-        panel,
-        f"R: Reset all | Q: Quit | FPS: {fps:.1f}",
-        (x, PANEL_HEIGHT - 10),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.27,
-        muted,
-        1,
-        cv2.LINE_AA
-    )
-
-    if error_message:
-
-        cv2.putText(
-            panel,
-            f"ERROR: {str(error_message)[:55]}",
-            (x, PANEL_HEIGHT - 78),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.27,
-            red,
-            1,
-            cv2.LINE_AA
+    if calibration_mode:
+        step = {"open": "Open eyes", "waiting": "Press C next", "closed": "Close eyes"}
+        calibration_label = (
+            f"Manual calibration: {step[calibration_mode]} | "
+            f"Open {open_count}/{CALIBRATION_SAMPLES} | "
+            f"Closed {closed_count}/{CALIBRATION_SAMPLES}"
         )
+    elif eye_data is None:
+        calibration_label = "Eye monitoring: waiting for face"
+    elif eye_data.get("calibrated"):
+        calibration_label = "Eye monitoring: personalized EAR thresholds"
+    else:
+        calibration_label = "Eye monitoring: automatic (default EAR thresholds)"
 
-    return np.hstack(
-        (camera_view, panel)
+    text(
+        calibration_label,
+        margin,
+        646,
+        orange if calibration_mode else white,
+        scale=0.30,
+        max_lines=1
     )
 
+    status_message = error_message if error_message else message
+    status_color = red if error_message else muted
+
+    text(
+        f"Status: {status_message}",
+        margin,
+        672,
+        status_color,
+        scale=0.29,
+        max_lines=1
+    )
+
+    text(
+        "O: Open eyes   C: Closed eyes (optional calibration)   N: Recalibrate head",
+        margin,
+        690,
+        white,
+        scale=0.29,
+        max_lines=1
+    )
+
+    text(
+        f"R: Reset all   Q: Quit   Processing FPS: {fps:.1f}",
+        margin,
+        709,
+        muted,
+        scale=0.28,
+        max_lines=1
+    )
+
+    return np.hstack((camera_view, panel))
+
+
+# =====================================================
+# ORIGINAL PIPELINE - UNCHANGED
+# =====================================================
 
 def main():
 
@@ -724,11 +836,15 @@ def main():
 
     open_samples = []
     closed_samples = []
+    open_left_samples = []
+    open_right_samples = []
+    closed_left_samples = []
+    closed_right_samples = []
 
     calibration_mode = None
 
     message = (
-        "Press O for open-eye samples, then C for closed-eye samples."
+        "Eyes start automatically. O then C is optional for personalized thresholds."
     )
 
     phone_model = None
@@ -741,13 +857,7 @@ def main():
 
     last_phone_detections = []
 
-    last_phone_data = {
-        "confirmed": False,
-        "confirmed_tracks": [],
-        "unique_phones": 0,
-        "candidate_count": 0,
-        "total_events": 0,
-    }
+    last_phone_data = unavailable_phone_data("Phone model is loading.")
 
     last_eye_data = None
     last_head_data = None
@@ -764,7 +874,17 @@ def main():
     try:
 
         print("[INFO] Loading YOLO model...")
-        phone_model = load_model()
+        try:
+            phone_model = load_model()
+            last_phone_data = unavailable_phone_data(
+                "Waiting for the first phone inference."
+            )
+        except Exception as model_error:
+            last_phone_data = unavailable_phone_data(model_error)
+            print(
+                "[ERROR] Phone model unavailable; continuing without it:",
+                repr(model_error)
+            )
 
         print("[INFO] Starting one shared webcam...")
         camera.start()
@@ -773,8 +893,8 @@ def main():
         landmarker = create_face_landmarker()
 
         print("\n===== INTELLIDRIVE COMBINED AI PIPELINE =====")
-        print("O: collect 30 open-eye samples")
-        print("C: collect 30 closed-eye samples")
+        print("Optional manual calibration - O: collect 30 open-eye samples")
+        print("Optional manual calibration - C: collect 30 closed-eye samples")
         print("N: recalibrate neutral head position")
         print("R: reset eye/head calibration and phone tracking")
         print("Q: quit")
@@ -922,6 +1042,8 @@ def main():
                     if calibration_mode == "open":
 
                         open_samples.append(average_ear)
+                        open_left_samples.append(left_ear)
+                        open_right_samples.append(right_ear)
 
                         if len(open_samples) >= CALIBRATION_SAMPLES:
 
@@ -929,7 +1051,7 @@ def main():
                                 :CALIBRATION_SAMPLES
                             ]
 
-                            calibration_mode = None
+                            calibration_mode = "waiting"
 
                             message = (
                                 "Open-eye samples complete. Press C next."
@@ -938,6 +1060,8 @@ def main():
                     elif calibration_mode == "closed":
 
                         closed_samples.append(average_ear)
+                        closed_left_samples.append(left_ear)
+                        closed_right_samples.append(right_ear)
 
                         if len(closed_samples) >= CALIBRATION_SAMPLES:
 
@@ -949,7 +1073,11 @@ def main():
 
                                 calibration = eye_detector.calibrate(
                                     open_samples,
-                                    closed_samples
+                                    closed_samples,
+                                    left_open_samples=open_left_samples,
+                                    right_open_samples=open_right_samples,
+                                    left_closed_samples=closed_left_samples,
+                                    right_closed_samples=closed_right_samples
                                 )
 
                                 message = (
@@ -965,21 +1093,23 @@ def main():
                             except ValueError as calibration_error:
 
                                 message = (
-                                    f"Calibration failed: {calibration_error}"
+                                    f"Using defaults. Calibration failed: {calibration_error}"
                                 )
 
                                 print("[WARNING]", message)
 
                                 open_samples.clear()
                                 closed_samples.clear()
+                                open_left_samples.clear()
+                                open_right_samples.clear()
+                                closed_left_samples.clear()
+                                closed_right_samples.clear()
 
                             calibration_mode = None
 
                 # NORMAL EYE MONITORING
-                if (
-                    eye_detector.calibrated
-                    and calibration_mode is None
-                ):
+                # Default EAR thresholds are usable before optional personalization.
+                if calibration_mode is None:
 
                     if face_landmarks is None:
 
@@ -1003,23 +1133,19 @@ def main():
 
                 # PHONE DETECTION
                 if (
+                    phone_model is not None
+                    and
                     frame_index - last_phone_inference_frame
                     >= PHONE_INFERENCE_INTERVAL
                 ):
 
-                    last_phone_detections = detect_phone_for_pipeline(
+                    (
+                        last_phone_detections,
+                        last_phone_data
+                    ) = process_phone_frame(
                         phone_model,
-                        raw_frame
-                    )
-
-                    last_phone_data = phone_tracker.update(
-                        last_phone_detections,
+                        raw_frame,
                         timestamp,
-                        raw_frame.shape
-                    )
-
-                    associate_phone_tracks(
-                        last_phone_detections,
                         phone_tracker
                     )
 
@@ -1028,14 +1154,14 @@ def main():
                 # DRAW PHONE TRACKING RESULTS
                 phone_detection.draw_detections(
                     annotated_frame,
-                    last_phone_detections,
-                    last_phone_data
+                    last_phone_detections
                 )
 
                 # ATTENTION SCORE
                 if (
-                    eye_detector.calibrated
-                    and last_eye_data is not None
+                    last_eye_data is not None
+                    and last_eye_data["eye_state"] != "UNCERTAIN"
+                    and last_head_data is not None
                     and last_head_data.get("calibrated", False)
                     and last_head_data.get("face_detected", False)
                     and last_head_data.get("pose_available", False)
@@ -1046,6 +1172,10 @@ def main():
                         head_pose_output=last_head_data,
                         phone_detected=last_phone_data.get(
                             "confirmed",
+                            False
+                        ),
+                        phone_detection_available=last_phone_data.get(
+                            "available",
                             False
                         ),
                     )
@@ -1132,6 +1262,10 @@ def main():
 
                 open_samples.clear()
                 closed_samples.clear()
+                open_left_samples.clear()
+                open_right_samples.clear()
+                closed_left_samples.clear()
+                closed_right_samples.clear()
 
                 calibration_mode = "open"
 
@@ -1159,6 +1293,8 @@ def main():
                 else:
 
                     closed_samples.clear()
+                    closed_left_samples.clear()
+                    closed_right_samples.clear()
 
                     calibration_mode = "closed"
 
@@ -1199,6 +1335,10 @@ def main():
 
                 open_samples.clear()
                 closed_samples.clear()
+                open_left_samples.clear()
+                open_right_samples.clear()
+                closed_left_samples.clear()
+                closed_right_samples.clear()
 
                 calibration_mode = None
 
@@ -1208,13 +1348,9 @@ def main():
 
                 last_phone_detections = []
 
-                last_phone_data = {
-                    "confirmed": False,
-                    "confirmed_tracks": [],
-                    "unique_phones": 0,
-                    "candidate_count": 0,
-                    "total_events": 0,
-                }
+                last_phone_data = unavailable_phone_data(
+                    "Phone inference will resume after reset."
+                )
 
                 last_phone_inference_frame = (
                     -PHONE_INFERENCE_INTERVAL

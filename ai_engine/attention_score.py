@@ -49,23 +49,14 @@ def safe_float(value: Any) -> Optional[float]:
 
 
 def normalize_perclos(value: Any) -> Optional[float]:
-    """
-    Normalize PERCLOS into a range from 0 to 1.
-
-    Accepts either:
-    - Decimal format: 0.35
-    - Percentage format: 35
-    """
+    """Convert PerclosTracker percentages (0–100) to fractions (0–1)."""
 
     perclos = safe_float(value)
 
     if perclos is None:
         return None
 
-    if perclos > 1:
-        perclos = perclos / 100.0
-
-    return max(0.0, min(1.0, perclos))
+    return max(0.0, min(1.0, perclos / 100.0))
 
 
 def calculate_drowsiness_penalty(
@@ -202,7 +193,8 @@ def calculate_head_pose_penalty(
 def calculate_attention_score(
     drowsiness_output: Optional[Dict[str, Any]] = None,
     head_pose_output: Optional[Dict[str, Any]] = None,
-    phone_detected: bool = False
+    phone_detected: bool = False,
+    phone_detection_available: bool = True
 ) -> Dict[str, Any]:
     """
     Calculate the driver's attention score.
@@ -245,7 +237,11 @@ def calculate_attention_score(
     # 3. Confirmed phone detection
     phone_penalty = 0
 
-    if phone_detected:
+    if not phone_detection_available:
+
+        reasons.append("Phone detection unavailable; phone risk not scored")
+
+    elif phone_detected:
 
         phone_penalty = PHONE_USAGE_PENALTY
         reasons.append("Confirmed phone detection")
@@ -292,7 +288,7 @@ if __name__ == "__main__":
         "eyes_closed": False,
         "prolonged_closure": False,
         "closure_duration": 0.0,
-        "perclos": 0.10
+        "perclos": 10.0
     }
 
     example_head_pose = {
