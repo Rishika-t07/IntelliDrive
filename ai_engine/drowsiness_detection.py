@@ -1,3 +1,4 @@
+
 import time
 from collections import deque
 from statistics import median
@@ -9,7 +10,7 @@ class DrowsinessDetector:
     """
     Independent left/right eye monitoring with:
     - Driver-specific EAR calibration
-    - Reduced EAR smoothing for faster blink detection
+    - Separate thresholds for each eye
     - Individual eye-state classification
     - Bilateral blink counting
     - Prolonged eye-closure detection
@@ -31,6 +32,11 @@ class DrowsinessDetector:
         self.close_threshold = close_threshold
         self.open_threshold = open_threshold
 
+        self.left_close_threshold = close_threshold
+        self.left_open_threshold = open_threshold
+        self.right_close_threshold = close_threshold
+        self.right_open_threshold = open_threshold
+
         self.min_blink_duration = min_blink_duration
         self.max_blink_duration = max_blink_duration
 
@@ -42,7 +48,6 @@ class DrowsinessDetector:
             uncertainty_grace_seconds
         )
 
-        # Independent smoothing histories
         self.left_history = deque(
             maxlen=smoothing_samples
         )
@@ -51,11 +56,9 @@ class DrowsinessDetector:
             maxlen=smoothing_samples
         )
 
-        # Independent eye states
         self.left_eye_state = None
         self.right_eye_state = None
 
-        # Both-eyes closure tracking
         self.eyes_closed = False
         self.closure_start = None
         self.uncertain_since = None
@@ -64,11 +67,9 @@ class DrowsinessDetector:
         self.last_closure_duration = 0.0
         self.longest_closure_duration = 0.0
 
-        # Blink statistics
         self.blink_count = 0
         self.blink_detected = False
 
-        # Calibration information
         self.calibrated = False
         self.calibration_open_ear = None
         self.calibration_closed_ear = None
@@ -80,39 +81,251 @@ class DrowsinessDetector:
         )
 
     # -----------------------------------------
+    # CALIBRATION THRESHOLDS
+    # -----------------------------------------
+
+    @staticmethod
+    def _calibration_thresholds(
+        open_samples,
+        closed_samples,
+        eye_name
+    ):
+        """Calculate robust, driver-specific EAR thresholds."""
+
+        def valid_values(samples, label):
+
+            values = [float(value) for value in samples]
+
+            if not values or any(
+                not (0.0 < value <= 1.0)
+                for value in values
+            ):
+
+                raise ValueError(
+                    f"{eye_name}: invalid {label} EAR samples. "
+                    "Check eye landmarks and camera framing."
+                )
+
+            return values
+
+        open_values = valid_values(
+            open_samples,
+            "open-eye"
+        )
+
+        closed_values = valid_values(
+            closed_samples,
+            "closed-eye"
+        )
+
+        open_ear = median(open_values)
+        closed_ear = median(closed_values)
+
+        difference = open_ear - closed_ear
+
+        open_mad = median(
+            [
+                abs(value - open_ear)
+                for value in open_values
+            ]
+        )
+
+        closed_mad = median(
+            [
+                abs(value - closed_ear)
+                for value in closed_values
+            ]
+        )
+
+        required_gap = max(
+            0.04,
+            2.0 * max(open_mad, closed_mad)
+        )
+
+        if difference <= 0:
+
+            raise ValueError(
+                f"{eye_name}: open-eye EAR ({open_ear:.3f}) "
+                f"is not higher than closed-eye EAR "
+                f"({closed_ear:.3f}). "
+                "Repeat calibration with eyes naturally open, "
+                "then gently closed."
+            )
+
+        if difference < required_gap:
+
+            raise ValueError(
+                f"{eye_name}: open EAR {open_ear:.3f}, "
+                f"closed EAR {closed_ear:.3f}, "
+                f"separation {difference:.3f}; "
+                f"minimum reliable separation {required_gap:.3f}. "
+                "Keep your face still, improve lighting, "
+                "and close your eyelids fully without squeezing."
+            )
+
+        close_threshold = (
+            closed_ear + difference * 0.40
+        )
+
+        open_threshold = (
+            closed_ear + difference * 0.60
+        )
+
+        return {
+            "open_ear": open_ear,
+            "closed_ear": closed_ear,
+            "separation": difference,
+            "open_mad": open_mad,
+            "closed_mad": closed_mad,
+            "close_threshold": close_threshold,
+            "open_threshold": open_threshold,
+            "required_gap": required_gap,
+        }
+
+    # -----------------------------------------
     # DRIVER CALIBRATION
     # -----------------------------------------
 
-    def calibrate(self, open_samples, closed_samples):
+    def calibrate(
+        self,
+        open_samples,
+        closed_samples,
+        left_open_samples=None,
+        right_open_samples=None,
+        left_closed_samples=None,
+        right_closed_samples=None
+    ):
+        """Calibrate the left and right eyes independently."""
 
         if len(open_samples) < 10:
+
             raise ValueError(
                 "Collect at least 10 valid open-eye samples."
             )
 
         if len(closed_samples) < 10:
+
             raise ValueError(
                 "Collect at least 10 valid closed-eye samples."
             )
 
-        open_ear = median(open_samples)
-        closed_ear = median(closed_samples)
+        per_eye_samples = (
+            left_open_samples,
+            right_open_samples,
+            left_closed_samples,
+            right_closed_samples
+        )
 
-        difference = open_ear - closed_ear
+        has_per_eye_samples = any(
+            samples is not None
+            for samples in per_eye_samples
+        )
 
-        if difference < 0.08:
-            raise ValueError(
-                "Open and closed EAR values are too close. "
-                "Check lighting and eye landmarks."
+        if has_per_eye_samples:
+
+            if any(
+                samples is None
+                for samples in per_eye_samples
+            ):
+
+                raise ValueError(
+                    "Provide open and closed calibration samples "
+                    "for both eyes."
+                )
+
+            if any(
+                len(samples) < 10
+                for samples in per_eye_samples
+            ):
+
+                raise ValueError(
+                    "Collect at least 10 calibration samples "
+                    "for each eye."
+                )
+
+            left_stats = self._calibration_thresholds(
+                left_open_samples,
+                left_closed_samples,
+                "Left eye"
             )
 
-        self.close_threshold = (
-            closed_ear + difference * 0.40
-        )
+            right_stats = self._calibration_thresholds(
+                right_open_samples,
+                right_closed_samples,
+                "Right eye"
+            )
 
-        self.open_threshold = (
-            closed_ear + difference * 0.60
-        )
+            left_close_threshold = (
+                left_stats["close_threshold"]
+            )
+
+            left_open_threshold = (
+                left_stats["open_threshold"]
+            )
+
+            right_close_threshold = (
+                right_stats["close_threshold"]
+            )
+
+            right_open_threshold = (
+                right_stats["open_threshold"]
+            )
+
+            close_threshold = median(
+                [
+                    left_close_threshold,
+                    right_close_threshold
+                ]
+            )
+
+            open_threshold = median(
+                [
+                    left_open_threshold,
+                    right_open_threshold
+                ]
+            )
+
+            open_ear = median(open_samples)
+            closed_ear = median(closed_samples)
+
+        else:
+
+            aggregate_stats = self._calibration_thresholds(
+                open_samples,
+                closed_samples,
+                "Average eye"
+            )
+
+            open_ear = aggregate_stats["open_ear"]
+            closed_ear = aggregate_stats["closed_ear"]
+
+            close_threshold = (
+                aggregate_stats["close_threshold"]
+            )
+
+            open_threshold = (
+                aggregate_stats["open_threshold"]
+            )
+
+            left_close_threshold = close_threshold
+            left_open_threshold = open_threshold
+
+            right_close_threshold = close_threshold
+            right_open_threshold = open_threshold
+
+            left_stats = aggregate_stats
+            right_stats = aggregate_stats
+
+        # Commit only after all validations succeed.
+
+        self.close_threshold = close_threshold
+        self.open_threshold = open_threshold
+
+        self.left_close_threshold = left_close_threshold
+        self.left_open_threshold = left_open_threshold
+
+        self.right_close_threshold = right_close_threshold
+        self.right_open_threshold = right_open_threshold
 
         self.calibration_open_ear = open_ear
         self.calibration_closed_ear = closed_ear
@@ -126,18 +339,65 @@ class DrowsinessDetector:
         self.uncertain_since = None
 
         self.current_closure_duration = 0.0
+        self.last_closure_duration = 0.0
+        self.longest_closure_duration = 0.0
+
+        self.blink_count = 0
+        self.blink_detected = False
 
         self.tracking_status = "CALIBRATED"
 
         return {
             "open_ear": round(open_ear, 3),
             "closed_ear": round(closed_ear, 3),
+
+            "left_open_ear": round(
+                left_stats["open_ear"], 3
+            ),
+
+            "left_closed_ear": round(
+                left_stats["closed_ear"], 3
+            ),
+
+            "left_separation": round(
+                left_stats["separation"], 3
+            ),
+
+            "right_open_ear": round(
+                right_stats["open_ear"], 3
+            ),
+
+            "right_closed_ear": round(
+                right_stats["closed_ear"], 3
+            ),
+
+            "right_separation": round(
+                right_stats["separation"], 3
+            ),
+
             "close_threshold": round(
                 self.close_threshold, 3
             ),
+
             "open_threshold": round(
                 self.open_threshold, 3
-            )
+            ),
+
+            "left_close_threshold": round(
+                self.left_close_threshold, 3
+            ),
+
+            "left_open_threshold": round(
+                self.left_open_threshold, 3
+            ),
+
+            "right_close_threshold": round(
+                self.right_close_threshold, 3
+            ),
+
+            "right_open_threshold": round(
+                self.right_open_threshold, 3
+            ),
         }
 
     # -----------------------------------------
@@ -170,16 +430,26 @@ class DrowsinessDetector:
     # INDIVIDUAL EYE CLASSIFICATION
     # -----------------------------------------
 
-    def classify_eye(self, ear, previous_state):
+    def classify_eye(
+        self,
+        ear,
+        previous_state,
+        close_threshold=None,
+        open_threshold=None
+    ):
 
-        if ear <= self.close_threshold:
+        if close_threshold is None:
+            close_threshold = self.close_threshold
+
+        if open_threshold is None:
+            open_threshold = self.open_threshold
+
+        if ear <= close_threshold:
             return "CLOSED"
 
-        if ear >= self.open_threshold:
+        if ear >= open_threshold:
             return "OPEN"
 
-        # Hysteresis: retain the previous state
-        # when EAR is between the two thresholds.
         if previous_state is not None:
             return previous_state
 
@@ -191,7 +461,10 @@ class DrowsinessDetector:
 
     def finalize_closure(self, timestamp):
 
-        if not self.eyes_closed or self.closure_start is None:
+        if (
+            not self.eyes_closed
+            or self.closure_start is None
+        ):
             return
 
         duration = max(
@@ -206,8 +479,6 @@ class DrowsinessDetector:
             duration
         )
 
-        # Count only completed, short bilateral closures
-        # as normal blinks.
         if (
             self.min_blink_duration
             <= duration
@@ -234,7 +505,6 @@ class DrowsinessDetector:
 
         self.blink_detected = False
 
-        # Validate EAR values
         if (
             left_ear is None
             or right_ear is None
@@ -248,26 +518,26 @@ class DrowsinessDetector:
                 timestamp
             )
 
-        # Smooth each eye independently
         left_ear, right_ear = self.smooth_ear(
             left_ear,
             right_ear
         )
 
-        # Classify each eye independently
         self.left_eye_state = self.classify_eye(
             left_ear,
-            self.left_eye_state
+            self.left_eye_state,
+            self.left_close_threshold,
+            self.left_open_threshold
         )
 
         self.right_eye_state = self.classify_eye(
             right_ear,
-            self.right_eye_state
+            self.right_eye_state,
+            self.right_close_threshold,
+            self.right_open_threshold
         )
 
-        # -------------------------------------
-        # DETERMINE OVERALL EYE STATUS
-        # -------------------------------------
+        # Determine overall eye status.
 
         if (
             self.left_eye_state == "CLOSED"
@@ -301,9 +571,7 @@ class DrowsinessDetector:
 
             eye_state = "UNCERTAIN"
 
-        # -------------------------------------
         # UNCERTAIN STATE
-        # -------------------------------------
 
         if eye_state == "UNCERTAIN":
 
@@ -344,9 +612,7 @@ class DrowsinessDetector:
                 perclos_data=perclos_data
             )
 
-        # -------------------------------------
         # BOTH EYES CLOSED
-        # -------------------------------------
 
         if eye_state == "CLOSED":
 
@@ -363,9 +629,7 @@ class DrowsinessDetector:
 
             self.tracking_status = "TRACKING OK"
 
-        # -------------------------------------
         # BOTH EYES OPEN
-        # -------------------------------------
 
         elif eye_state == "OPEN":
 
@@ -381,22 +645,11 @@ class DrowsinessDetector:
 
             self.tracking_status = "TRACKING OK"
 
-        # -------------------------------------
         # ONLY ONE EYE CLOSED
-        # -------------------------------------
 
         elif eye_state == "ONE_EYE_CLOSED":
 
-            # Do not treat a one-eye closure as
-            # a complete bilateral drowsiness closure.
-            #
-            # Also do not count it as a normal blink.
-
             if self.eyes_closed:
-
-                # The bilateral closure has ended.
-                # Finalize it only if both eyes were
-                # previously confirmed closed.
                 self.finalize_closure(timestamp)
 
             self.current_closure_duration = 0.0
@@ -404,12 +657,8 @@ class DrowsinessDetector:
 
             self.tracking_status = "ONE EYE CLOSED"
 
-        # -------------------------------------
         # PERCLOS
-        # -------------------------------------
 
-        # Only both-eyes-closed state contributes
-        # to the drowsiness closure measurement.
         perclos_state = eye_state == "CLOSED"
 
         perclos_data = self.perclos_tracker.update(
@@ -548,6 +797,25 @@ class DrowsinessDetector:
             "tracking_status": self.tracking_status,
 
             "calibrated": self.calibrated,
+
+            "left_close_threshold": round(
+                self.left_close_threshold, 3
+            ),
+
+            "left_open_threshold": round(
+                self.left_open_threshold, 3
+            ),
+
+            "right_close_threshold": round(
+                self.right_close_threshold, 3
+            ),
+
+            "right_open_threshold": round(
+                self.right_open_threshold, 3
+            ),
+
+            "min_blink_duration": self.min_blink_duration,
+            "max_blink_duration": self.max_blink_duration,
 
             "close_threshold": round(
                 self.close_threshold, 3
