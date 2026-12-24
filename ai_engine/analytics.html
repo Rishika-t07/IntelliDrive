@@ -32,6 +32,9 @@ footer{padding:18px 0 30px}#empty{text-align:center;padding:24px}
 <select id="type" aria-label="Event type"><option value="">All event types</option></select>
 <select id="outcome" aria-label="Outcome"><option value="">All outcomes</option></select>
 <button id="reset">Reset</button></div></div>
+<section style="margin-bottom:16px;border-left:5px solid #088878" aria-live="polite">
+<strong id="sos"></strong> · No messages sent<br><small id="sosDetails"></small>
+</section>
 <div class="grid" aria-live="polite">
 <article>Events<strong id="total"></strong><small>Overlaps counted separately</small></article>
 <article>Recovered<strong class="recovered" id="recovered"></strong><small>Condition cleared</small></article>
@@ -46,6 +49,7 @@ footer{padding:18px 0 30px}#empty{text-align:center;padding:24px}
 <thead><tr><th>Local time</th><th>Event</th><th>Score / 100</th><th>Risk</th><th>Duration</th><th>Outcome</th></tr></thead>
 <tbody id="history"></tbody></table></div><div id="empty" hidden>No events match this selection.</div></section>
 <footer>Scores represent alert onset only. Missing scores are excluded from the mean. Open events have no recorded end.
+Countdown outcomes marked simulated are local tests. No message was sent.
 Run python -m ai_engine.analytics again to refresh this snapshot.</footer>
 </main>
 <script type="application/json" id="data">__ROWS__</script>
@@ -76,6 +80,11 @@ function chart(id,labels){
 function refresh(){
   const rows=events.filter(e=>Object.entries(filters).every(([id,get])=>!el(id).value||get(e)===el(id).value));
   el("total").textContent=rows.length;
+  const countdowns=rows.filter(e=>e[1]==="Emergency countdown (simulation)");
+  const completed=countdowns.filter(e=>e[5]==="simulated");
+  el("sos").textContent="Simulated SOS completed: "+completed.length;
+  el("sosDetails").textContent="Countdowns in selection: "+countdowns.length+
+    (countdowns.length?" · Latest countdown started "+countdowns[0][0]+" · Outcome: "+countdowns[0][5]:"");
   for(const key of ["recovered","interrupted"])el(key).textContent=rows.filter(e=>e[5]===key).length;
   const scores=rows.map(e=>e[2]).filter(Number.isFinite);
   el("score").textContent=scores.length?(scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1):"—";

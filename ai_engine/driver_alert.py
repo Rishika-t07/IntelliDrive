@@ -1,9 +1,72 @@
 """Time-based dashboard warnings and asynchronous Windows notification sounds."""
 
+from pathlib import Path
+from time import monotonic
+import wave
+
 try:
     import winsound
 except ImportError:
     winsound = None
+
+
+VOICE_DIR = Path(__file__).with_name("voices") / "david"
+VOICE_PROMPTS = {
+    "CRITICAL - Eyes closed": "eyes",
+    "Look forward": "forward",
+    "Phone detected": "phone",
+}
+PROMPT_NAMES = (*VOICE_PROMPTS.values(), "countdown", "simulated", "cancelled")
+
+
+def preview_prompts():
+    """Play each installed prompt once without starting monitoring or logging."""
+    if winsound is None:
+        raise SystemExit("Voice preview requires Windows.")
+    for name in PROMPT_NAMES:
+        path = VOICE_DIR / f"{name}.wav"
+        if not path.is_file():
+            raise SystemExit(f"Missing voice prompt: {path}")
+        print(f"Playing {name}", flush=True)
+        winsound.PlaySound(str(path), winsound.SND_FILENAME | winsound.SND_NODEFAULT)
+
+
+class VoiceAlerts:
+    def __init__(self):
+        self.busy_until = 0
+
+    def play(self, name):
+        if not name or winsound is None:
+            return False
+        path = VOICE_DIR / (name + ".wav")
+        try:
+            with wave.open(str(path), "rb") as clip:
+                duration = clip.getnframes() / clip.getframerate()
+            winsound.PlaySound(str(path), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+            self.busy_until = monotonic() + duration
+            return True
+        except (OSError, RuntimeError, EOFError, wave.Error):
+            return False
+
+    def emergency(self, event):
+        if not self.play(event) and event == "simulated":
+            play_sos_confirmation()
+
+    def warning(self, label, urgent):
+        if monotonic() < self.busy_until:
+            return False
+        if not self.play(VOICE_PROMPTS.get(label)):
+            play_warning(urgent)
+        return True
+
+
+def play_sos_confirmation():
+    """Play the existing Windows notification once on simulated expiry."""
+    if winsound is not None:
+        try:
+            winsound.PlaySound("SystemAsterisk", winsound.SND_ALIAS | winsound.SND_ASYNC)
+        except RuntimeError as error:
+            print("[WARNING] SOS confirmation sound unavailable:", error)
 
 
 def play_warning(urgent):
@@ -20,7 +83,8 @@ def play_warning(urgent):
 class DriverAlerts:
     """Prioritize current observations. All timestamps are monotonic seconds."""
 
-    def __init__(self, notify=play_warning):
+    def __init__(self, notify=None):
+        self.voice = VoiceAlerts()
         self.notify = notify
         self.last_sound = {}
         self.reset()
@@ -73,6 +137,14 @@ class DriverAlerts:
             urgent = warning.startswith("CRITICAL")
             cooldown = 2.0 if urgent else 6.0
             if now - self.last_sound.get(warning, -float("inf")) >= cooldown:
-                self.notify(urgent)
+                if self.notify is None:
+                    if not self.voice.warning(warning, urgent):
+                        return warning
+                else:
+                    self.notify(urgent)
                 self.last_sound[warning] = now
         return warning
+
+
+if __name__ == "__main__":
+    preview_prompts()

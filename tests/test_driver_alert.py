@@ -1,10 +1,47 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from ai_engine.driver_alert import DriverAlerts, play_warning
+from ai_engine.driver_alert import DriverAlerts, play_warning, VOICE_DIR, PROMPT_NAMES
+import wave
 
 
 class AlertTest(unittest.TestCase):
+    def test_installed_prompts_and_routing(self):
+        sound = Mock(SND_FILENAME=4, SND_ASYNC=2, SND_NODEFAULT=8)
+        with patch("ai_engine.driver_alert.winsound", sound):
+            for name in PROMPT_NAMES:
+                with wave.open(str(VOICE_DIR / (name + ".wav")), "rb") as clip:
+                    self.assertTrue(any(clip.readframes(clip.getnframes())))
+            for label, name in [("Look forward", "forward"), ("Phone detected", "phone"),
+                                ("CRITICAL - Eyes closed", "eyes")]:
+                DriverAlerts().voice.warning(label, label.startswith("CRITICAL"))
+                sound.PlaySound.assert_called_with(str(VOICE_DIR / (name + ".wav")), 14)
+            for name in ("countdown", "simulated", "cancelled"):
+                DriverAlerts().voice.emergency(name)
+                sound.PlaySound.assert_called_with(str(VOICE_DIR / (name + ".wav")), 14)
+
+    def test_pending_warning_retries_after_speech(self):
+        alerts = DriverAlerts()
+        with patch.object(alerts.voice, "warning", side_effect=[False, True]) as speak:
+            for i in range(5):
+                alerts.update(i / 2, {"eye_state": "CLOSED"}, self.head, self.phone, None)
+            self.assertEqual(speak.call_count, 2)
+
+    def test_emergency_voice_priority_and_fallback(self):
+        alerts = DriverAlerts()
+        sound = Mock(SND_FILENAME=4, SND_ASYNC=2, SND_ALIAS=1, SND_NODEFAULT=8)
+        with patch("ai_engine.driver_alert.winsound", sound), patch("wave.open") as reader:
+            clip = reader.return_value.__enter__.return_value
+            clip.getnframes.return_value = 48000
+            clip.getframerate.return_value = 24000
+            alerts.voice.emergency("simulated")
+            alerts.voice.warning("Look forward", False)
+            self.assertEqual(sound.PlaySound.call_count, 1)
+            self.assertTrue(sound.PlaySound.call_args.args[0].endswith("simulated.wav"))
+            reader.side_effect = FileNotFoundError
+            alerts.voice.emergency("simulated")
+            sound.PlaySound.assert_called_with("SystemAsterisk", 3)
+
     def setUp(self):
         self.sounds = []
         self.alerts = DriverAlerts(self.sounds.append)
