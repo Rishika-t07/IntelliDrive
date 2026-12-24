@@ -19,6 +19,7 @@ import numpy as np
 
 from ai_engine.camera import Camera
 from ai_engine.driver_alert import DriverAlerts
+from ai_engine.event_log import EventLog
 from ai_engine.drowsiness_detection import DrowsinessDetector
 from ai_engine.eye_detection import extract_eye_points, draw_eye_landmarks
 from ai_engine.ear_calculation import calculate_ear
@@ -848,6 +849,7 @@ def main():
 
     camera = Camera()
     alerts = DriverAlerts()
+    history = EventLog()
 
     eye_detector = create_eye_detector()
     head_monitor = HeadPoseMonitor()
@@ -941,6 +943,7 @@ def main():
                 success, raw_frame = camera.read()
 
                 if not success or raw_frame is None:
+                    history.interrupt(time.monotonic())
                     alerts.reset()
                     eye_detector.reset_after_tracking_loss()
                     last_score_data = None
@@ -1210,6 +1213,7 @@ def main():
                     timestamp, last_eye_data, last_head_data, last_phone_data,
                     last_score_data, calibrating=calibration_mode is not None,
                 )
+                history.update(timestamp, alerts.active, alerts.observable, last_score_data)
 
                 # FPS
                 elapsed = max(
@@ -1248,6 +1252,7 @@ def main():
                 )
 
             except Exception as frame_error:
+                history.interrupt(time.monotonic())
                 alerts.reset()
                 eye_detector.reset_after_tracking_loss()
                 last_score_data = None
@@ -1355,6 +1360,7 @@ def main():
                 print("[INFO] Head neutral calibration restarted.")
 
             elif key in (ord("r"), ord("R")):
+                history.interrupt(time.monotonic())
                 alerts.reset()
 
                 eye_detector = create_eye_detector()
@@ -1408,6 +1414,7 @@ def main():
         raise
 
     finally:
+        history.close()
 
         if landmarker is not None:
 

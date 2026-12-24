@@ -8,3 +8,7 @@ venv/
 
 # Environment files
 .env
+
+# Local driver history and SQLite sidecars
+/data/driver_events.sqlite3*
+/data/driver_dashboard.html
