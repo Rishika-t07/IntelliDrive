@@ -294,6 +294,7 @@ class MonitoringRegressionsTest(unittest.TestCase):
     def test_dashboard_preserves_camera_and_panel_content(self):
         frame = np.arange(480 * 640 * 3, dtype=np.uint8).reshape(480, 640, 3)
         expected_labels = (
+            "SIMULATED SOS | This session: 0 | Saved total: 1",
             "EAR limits L:", "EAR limits R:",
             "Status: A processing error that must remain visible.",
             "O: Open eyes", "R: Reset all",
@@ -358,6 +359,9 @@ class MonitoringRegressionsTest(unittest.TestCase):
             message="Waiting for calibration.",
             fps=0.0,
             error_message="A processing error that must remain visible.",
+            sos_count=0,
+            saved_sos=1,
+            warning="Look forward",
         )
 
         camera_height = 640

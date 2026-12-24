@@ -12,6 +12,7 @@ Q = Quit
 """
 
 import time
+from datetime import datetime
 
 import cv2
 import mediapipe as mp
@@ -20,6 +21,8 @@ import numpy as np
 from ai_engine.camera import Camera
 from ai_engine.driver_alert import DriverAlerts
 from ai_engine.event_log import EventLog
+from ai_engine.emergency import EmergencySimulation
+from ai_engine.notifications import contact_label, preview
 from ai_engine.drowsiness_detection import DrowsinessDetector
 from ai_engine.eye_detection import extract_eye_points, draw_eye_landmarks
 from ai_engine.ear_calculation import calculate_ear
@@ -306,7 +309,10 @@ def draw_dashboard(
     message,
     fps,
     error_message=None,
-    warning=None
+    warning=None,
+    sos_summary=None,
+    sos_count=None,
+    saved_sos=None
 ):
     """Fixed-size, readable dashboard. Detection logic is not changed."""
 
@@ -413,21 +419,22 @@ def draw_dashboard(
     )
 
     text(
-        "AI-POWERED DRIVER MONITORING",
+        "AI-POWERED DRIVER MONITORING" if sos_count is None
+        else f"SIMULATED SOS  |  This session: {sos_count}  |  Saved total: {saved_sos if saved_sos is not None else 'N/A'}",
         margin + 205,
         32,
-        white,
-        scale=0.32,
+        yellow if sos_count or saved_sos else white,
+        scale=0.38 if sos_count is not None else 0.32,
         max_width=full_width - 205,
         max_lines=1
     )
 
     text(
-        f"ALERT: {warning}" if warning else "Real-time eye, head-position and mobile-phone monitoring",
+        f"ALERT: {warning}" if warning else (sos_summary or "Real-time eye, head-position and mobile-phone monitoring"),
         margin,
         61,
-        red if warning else muted,
-        scale=0.52 if warning else 0.34,
+        red if warning else (yellow if sos_summary else muted),
+        scale=0.52 if warning else (0.41 if sos_summary else 0.34),
         thickness=2 if warning else 1,
         max_lines=1
     )
@@ -809,6 +816,8 @@ def draw_dashboard(
     )
 
     status_message = error_message if error_message else message
+    if warning and sos_summary and not error_message and not calibration_mode:
+        status_message = sos_summary
     status_color = red if error_message else muted
 
     text(
@@ -849,7 +858,9 @@ def main():
 
     camera = Camera()
     alerts = DriverAlerts()
+    emergency = EmergencySimulation()
     history = EventLog()
+    recipient = contact_label()
 
     eye_detector = create_eye_detector()
     head_monitor = HeadPoseMonitor()
@@ -943,6 +954,7 @@ def main():
                 success, raw_frame = camera.read()
 
                 if not success or raw_frame is None:
+                    emergency.interrupt()
                     history.interrupt(time.monotonic())
                     alerts.reset()
                     eye_detector.reset_after_tracking_loss()
@@ -964,7 +976,9 @@ def main():
                         calibration_mode,
                         message,
                         smoothed_fps,
-                        last_error
+                        last_error,
+                        sos_count=emergency.simulated_count,
+                        saved_sos=history.saved_sos
                     )
 
                     cv2.imshow(
@@ -1213,7 +1227,23 @@ def main():
                     timestamp, last_eye_data, last_head_data, last_phone_data,
                     last_score_data, calibrating=calibration_mode is not None,
                 )
-                history.update(timestamp, alerts.active, alerts.observable, last_score_data)
+                was_counting = emergency.deadline is not None
+                if calibration_mode is not None:
+                    emergency.interrupt("Interrupted - manual calibration")
+                banner, outcome = emergency.update(timestamp, last_eye_data, last_score_data)
+                active = alerts.active.copy()
+                if emergency.deadline is not None:
+                    if not was_counting:
+                        alerts.voice.emergency("countdown")
+                    active.add(emergency.EVENT)
+                elif outcome:
+                    history.finish(emergency.EVENT, timestamp, outcome)
+                    alerts.voice.emergency("simulated" if outcome == "simulated" else "cancelled")
+                    if outcome == "simulated":
+                        print(preview(recipient, datetime.now().astimezone()))
+                elif was_counting:
+                    alerts.voice.emergency("cancelled")
+                history.update(timestamp, active, alerts.observable, last_score_data)
 
                 # FPS
                 elapsed = max(
@@ -1243,7 +1273,10 @@ def main():
                     calibration_mode,
                     message,
                     smoothed_fps,
-                    warning=warning
+                    warning=banner or warning,
+                    sos_summary=emergency.summary,
+                    sos_count=emergency.simulated_count,
+                    saved_sos=history.saved_sos
                 )
 
                 cv2.imshow(
@@ -1252,6 +1285,7 @@ def main():
                 )
 
             except Exception as frame_error:
+                emergency.interrupt()
                 history.interrupt(time.monotonic())
                 alerts.reset()
                 eye_detector.reset_after_tracking_loss()
@@ -1276,7 +1310,9 @@ def main():
                     calibration_mode,
                     message,
                     smoothed_fps,
-                    last_error
+                    last_error,
+                    sos_count=emergency.simulated_count,
+                    saved_sos=history.saved_sos
                 )
 
                 cv2.imshow(
@@ -1291,6 +1327,11 @@ def main():
 
                 print("[INFO] Q pressed. Closing pipeline.")
                 break
+
+            elif key == ord(" ") and emergency.acknowledge():
+                alerts.voice.emergency("cancelled")
+                history.finish(emergency.EVENT, time.monotonic(), "acknowledged")
+                print("[SIMULATION] Countdown cancelled with SPACE.")
 
             elif key in (ord("o"), ord("O")):
 
@@ -1360,6 +1401,8 @@ def main():
                 print("[INFO] Head neutral calibration restarted.")
 
             elif key in (ord("r"), ord("R")):
+                emergency.interrupt()
+                emergency.latched = None
                 history.interrupt(time.monotonic())
                 alerts.reset()
 
