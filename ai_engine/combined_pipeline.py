@@ -18,6 +18,7 @@ import mediapipe as mp
 import numpy as np
 
 from ai_engine.camera import Camera
+from ai_engine.driver_alert import DriverAlerts
 from ai_engine.drowsiness_detection import DrowsinessDetector
 from ai_engine.eye_detection import extract_eye_points, draw_eye_landmarks
 from ai_engine.ear_calculation import calculate_ear
@@ -109,6 +110,9 @@ def detect_phone_for_pipeline(model, frame):
             y2 = max(0, min(y2, frame_height - 1))
 
             if x2 <= x1 or y2 <= y1:
+                continue
+
+            if phone_detection.is_watch_like((x1, y1, x2, y2), confidence, frame):
                 continue
 
             detections.append({
@@ -276,6 +280,18 @@ def wrap_text(
 # UPDATED DASHBOARD ONLY
 # =====================================================
 
+def eye_status_label(eye_data):
+    """Describe the driver's eye state without changing detector outputs."""
+    state = eye_data.get("eye_state", "UNKNOWN")
+    if state == "ONE_EYE_CLOSED":
+        pair = (eye_data.get("left_eye_state"), eye_data.get("right_eye_state"))
+        return {
+            ("CLOSED", "OPEN"): "LEFT EYE CLOSED",
+            ("OPEN", "CLOSED"): "RIGHT EYE CLOSED",
+        }.get(pair, "ONE EYE CLOSED")
+    return {"OPEN": "EYES OPEN", "CLOSED": "BOTH EYES CLOSED"}.get(state, state)
+
+
 def draw_dashboard(
     camera_frame,
     eye_data,
@@ -288,7 +304,8 @@ def draw_dashboard(
     calibration_mode,
     message,
     fps,
-    error_message=None
+    error_message=None,
+    warning=None
 ):
     """Fixed-size, readable dashboard. Detection logic is not changed."""
 
@@ -405,11 +422,12 @@ def draw_dashboard(
     )
 
     text(
-        "Real-time eye, head-position and mobile-phone monitoring",
+        f"ALERT: {warning}" if warning else "Real-time eye, head-position and mobile-phone monitoring",
         margin,
         61,
-        muted,
-        scale=0.34,
+        red if warning else muted,
+        scale=0.52 if warning else 0.34,
+        thickness=2 if warning else 1,
         max_lines=1
     )
 
@@ -484,7 +502,7 @@ def draw_dashboard(
     else:
         state = eye_data.get("eye_state", "UNKNOWN")
         text(
-            f"Eye state: {state}",
+            f"Eye state: {eye_status_label(eye_data)}",
             left_x,
             ey,
             green if state == "OPEN" else orange,
@@ -829,6 +847,7 @@ def draw_dashboard(
 def main():
 
     camera = Camera()
+    alerts = DriverAlerts()
 
     eye_detector = create_eye_detector()
     head_monitor = HeadPoseMonitor()
@@ -922,6 +941,9 @@ def main():
                 success, raw_frame = camera.read()
 
                 if not success or raw_frame is None:
+                    alerts.reset()
+                    eye_detector.reset_after_tracking_loss()
+                    last_score_data = None
 
                     last_error = (
                         "Camera frame unavailable. Retrying..."
@@ -1184,6 +1206,11 @@ def main():
 
                     last_score_data = None
 
+                warning = alerts.update(
+                    timestamp, last_eye_data, last_head_data, last_phone_data,
+                    last_score_data, calibrating=calibration_mode is not None,
+                )
+
                 # FPS
                 elapsed = max(
                     time.perf_counter() - frame_start,
@@ -1211,7 +1238,8 @@ def main():
                     len(closed_samples),
                     calibration_mode,
                     message,
-                    smoothed_fps
+                    smoothed_fps,
+                    warning=warning
                 )
 
                 cv2.imshow(
@@ -1220,6 +1248,9 @@ def main():
                 )
 
             except Exception as frame_error:
+                alerts.reset()
+                eye_detector.reset_after_tracking_loss()
+                last_score_data = None
 
                 last_error = str(frame_error)
 
@@ -1324,6 +1355,7 @@ def main():
                 print("[INFO] Head neutral calibration restarted.")
 
             elif key in (ord("r"), ord("R")):
+                alerts.reset()
 
                 eye_detector = create_eye_detector()
 

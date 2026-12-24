@@ -22,7 +22,7 @@ PHONE_CLASS_ID = 67
 
 # YOLO settings
 CONFIDENCE_THRESHOLD = 0.20
-IMAGE_SIZE = 960
+IMAGE_SIZE = 512
 IOU_THRESHOLD = 0.50
 MAX_DETECTIONS = 10
 
@@ -31,6 +31,8 @@ DUPLICATE_IOU_THRESHOLD = 0.30
 DUPLICATE_CONTAINMENT_THRESHOLD = 0.75
 
 # Tracking
+MIN_TRACK_CONFIDENCE = 0.70
+MIN_UPRIGHT_CONFIDENCE = 0.20
 TRACK_HISTORY = 3
 MIN_TRACK_HITS = 2
 TRACK_TIMEOUT = 0.8
@@ -178,6 +180,46 @@ def remove_duplicate_detections(detections):
 # PHONE DETECTION
 # =========================================================
 
+def is_watch_like(box, confidence, frame):
+    """Screen compact, low-confidence boxes before they can start phone tracks."""
+    x1, y1, x2, y2 = box
+    width, height = x2 - x1, y2 - y1
+    frame_height, frame_width = frame.shape[:2]
+    area = width * height
+    fraction = area / (frame_width * frame_height)
+    if confidence < 0.80 and fraction <= 0.05 and max(width, height) <= 1.55 * min(width, height):
+        return True
+    if confidence >= 0.75 or fraction > 0.08:
+        return False
+
+    # A close watch may include both straps in the predicted phone box.
+    # Require a bright, square dial plus opposing dark strap patches.
+    crop = frame[y1:y2, x1:x2]
+    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    mask = cv2.inRange(crop, (175, 175, 175), (255, 255, 255))
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    for contour in contours:
+        size = cv2.contourArea(contour)
+        if not 0.055 * area <= size <= 0.32 * area:
+            continue
+        (cx, cy), (w, h), angle = cv2.minAreaRect(contour)
+        if min(w, h) < 8 or max(w, h) > 1.35 * min(w, h) or size < 0.72 * w * h:
+            continue
+        if not (0.25 * width < cx < 0.75 * width and 0.25 * height < cy < 0.75 * height):
+            continue
+        side = int((w + h) / 2)
+        rotation = cv2.getRotationMatrix2D((cx, cy), angle, 1)
+        rotation[:, 2] += (side - cx, side - cy)
+        aligned = cv2.warpAffine(gray, rotation, (2 * side, 2 * side), borderValue=255)
+        for view in (aligned, aligned.T):
+            strip = view[3 * side // 4:5 * side // 4]
+            if (strip[:, :side // 3] < 100).mean() > 0.55 and (
+                strip[:, -side // 3:] < 100
+            ).mean() > 0.55:
+                return True
+    return False
+
+
 def detect_phone(model, frame):
 
     results = model.predict(
@@ -215,6 +257,9 @@ def detect_phone(model, frame):
             if x2 <= x1 or y2 <= y1:
                 continue
 
+            if is_watch_like((x1, y1, x2, y2), confidence, frame):
+                continue
+
             detections.append({
                 "box": (x1, y1, x2, y2),
                 "confidence": confidence,
@@ -243,6 +288,20 @@ class PhoneTracker:
         self.previous_confirmed_ids = set()
 
     def update(self, detections, timestamp, frame_shape):
+
+        # A phone seen edge-on beside the face often has low YOLO confidence.
+        # Only admit weaker matches when the box is tall and substantial.
+        def eligible(item):
+            x1, y1, x2, y2 = item["box"]
+            upright = y2 - y1 >= max(1.9 * (x2 - x1), 0.15 * frame_shape[0])
+            return item["confidence"] >= (
+                MIN_UPRIGHT_CONFIDENCE if upright else MIN_TRACK_CONFIDENCE
+            )
+
+        detections[:] = [
+            item for item in detections
+            if eligible(item)
+        ]
 
         frame_height, frame_width = frame_shape[:2]
 
@@ -352,7 +411,8 @@ class PhoneTracker:
                 <= CONFIRMED_TIMEOUT
             )
 
-            if hits >= MIN_TRACK_HITS and recently_seen:
+            required = TRACK_HISTORY if track["confidence"] < MIN_TRACK_CONFIDENCE else MIN_TRACK_HITS
+            if hits >= required and recently_seen and track_id in matched_track_ids:
                 confirmed_ids.add(track_id)
 
         # Mark current detections.

@@ -40,6 +40,8 @@ YAW_EXIT = 10.0
 
 PITCH_ENTER = 18.0
 PITCH_EXIT = 10.0
+DOWN_ENTER = 12.0
+DOWN_EXIT = 8.0
 
 ROLL_ENTER = 22.0
 ROLL_EXIT = 12.0
@@ -269,13 +271,14 @@ class DirectionClassifier:
             YAW_EXIT
         )
 
+        downward = pitch_value < 0
         vertical = self.classify_axis(
             pitch_value,
             self.vertical,
             "LOOKING UP",
             "LOOKING DOWN",
-            PITCH_ENTER,
-            PITCH_EXIT
+            DOWN_ENTER if downward else PITCH_ENTER,
+            DOWN_EXIT if downward else PITCH_EXIT
         )
 
         tilt = self.classify_axis(
