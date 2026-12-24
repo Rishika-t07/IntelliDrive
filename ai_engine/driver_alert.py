@@ -27,6 +27,8 @@ class DriverAlerts:
 
     def reset(self):
         self.started = {}
+        self.active = set()
+        self.observable = set()
         self.previous = None
         self.last_sound.clear()
 
@@ -45,22 +47,27 @@ class DriverAlerts:
         risk = (score or {}).get("risk_level") if reliable and pose else None
         # Ordered by priority. Track lower-priority conditions even while hidden.
         rules = [
-            ("CRITICAL - Eyes closed", reliable and state == "CLOSED", 1.0),
-            ("CRITICAL - Multiple attention risks", risk == "CRITICAL", 1.0),
-            ("Face not visible", not face, 2.0),
-            ("Eye tracking unavailable", face and not reliable, 2.0),
-            ("Look forward", pose and head.get("distracted"), 2.0),
-            ("Phone detected", phone.get("available") and phone.get("confirmed"), 1.0),
-            ("Low attention score", risk == "HIGH", 3.0),
+            ("CRITICAL - Eyes closed", reliable, state == "CLOSED", 1.0),
+            ("CRITICAL - Multiple attention risks", risk is not None, risk == "CRITICAL", 1.0),
+            ("Face not visible", True, not face, 2.0),
+            ("Eye tracking unavailable", face, not reliable, 2.0),
+            ("Look forward", pose, head.get("distracted"), 2.0),
+            ("Phone detected", phone.get("available"), phone.get("confirmed"), 1.0),
+            ("Low attention score", risk is not None, risk == "HIGH", 3.0),
         ]
+        # Keep concurrent events for history, even when another warning wins.
+        self.active.clear()
+        self.observable = {label for label, available, _, _ in rules if available}
         warning = None
-        for label, active, delay in rules:
-            if not active:
+        for label, available, active, delay in rules:
+            if not available or not active:
                 self.started.pop(label, None)
                 continue
             start = self.started.setdefault(label, now)
-            if warning is None and now - start >= delay:
-                warning = label
+            if now - start >= delay:
+                self.active.add(label)
+                if warning is None:
+                    warning = label
 
         if warning:
             urgent = warning.startswith("CRITICAL")
