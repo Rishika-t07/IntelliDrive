@@ -41,8 +41,10 @@ class HeadPoseMonitor:
 
         self.calibration_active = True
 
-        # Allow up to five noisy readings among the latest 50 poses.
-        self.calibration_window = deque(maxlen=core.CALIBRATION_FRAMES + 5)
+        # Allow intermittent bad estimates while retaining 45 consistent poses.
+        self.calibration_window = deque(
+            maxlen=core.CALIBRATION_FRAMES + 2 * core.STABILITY_FRAMES
+        )
         self.calibration_progress = 0
 
         self.yaw_history = deque(
@@ -80,20 +82,23 @@ class HeadPoseMonitor:
         """Find a consistent cluster without restarting for one noisy frame."""
         self.calibration_window.append(pose)
         values = np.asarray(self.calibration_window, dtype=np.float64)
-        # Keep angles around +180 and -180 together for both filtering and median.
-        angles = np.unwrap(values, axis=0, period=360.0)
-        center = np.median(angles, axis=0)
+        # Wrap each reading independently so a solver flip cannot shift the
+        # remaining history by a full turn. Follow the recent resting position.
+        angles = (values - values[-1] + 180.0) % 360.0 - 180.0
+        center = np.median(angles[-core.STABILITY_FRAMES:], axis=0)
         tolerance = np.array([
             core.MAX_STABLE_YAW_RANGE,
             core.MAX_STABLE_PITCH_RANGE,
             core.MAX_STABLE_ROLL_RANGE,
         ]) / 2
-        stable = np.all(np.abs(angles - center) <= tolerance, axis=1)
+        offsets = (angles - center + 180.0) % 360.0 - 180.0
+        stable = np.all(np.abs(offsets) <= tolerance, axis=1)
         self.calibration_progress = min(int(stable.sum()), core.CALIBRATION_FRAMES - 1)
-        if not stable[-1] or stable.sum() < core.CALIBRATION_FRAMES:
+        if (not stable[-1] or stable.sum() < core.CALIBRATION_FRAMES
+                or stable[-core.STABILITY_FRAMES:].mean() < 0.6):
             return None
 
-        neutral = np.median(angles[stable], axis=0)
+        neutral = values[-1] + center + np.median(offsets[stable], axis=0)
         return tuple(core.normalize_angle(value) for value in neutral)
 
     def _result(
@@ -189,11 +194,7 @@ class HeadPoseMonitor:
             return self._result(
                 face_detected=True,
                 pose_available=False,
-                direction=(
-                    "POSE UNAVAILABLE"
-                    if self.calibrated
-                    else "AUTOMATIC CALIBRATION"
-                ),
+                direction="POSE UNAVAILABLE",
             )
 
         raw_yaw = pose["yaw"]

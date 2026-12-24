@@ -9,12 +9,13 @@ from ai_engine.attention_score import calculate_attention_score
 from ai_engine.combined_pipeline import (
     detect_phone_for_pipeline,
     draw_dashboard,
+    eye_status_label,
     process_phone_frame,
     PANEL_HEIGHT,
     PANEL_WIDTH,
 )
 from ai_engine.drowsiness_detection import DrowsinessDetector
-from ai_engine.phone_detection import PhoneTracker
+from ai_engine.phone_detection import PhoneTracker, detect_phone
 
 
 class EmptyPredictionModel:
@@ -32,6 +33,9 @@ class FailingPredictionModel:
 
 
 class DetectionPredictionModel:
+    box = [100, 100, 160, 200]
+    confidence = 0.91
+
     def __init__(self):
         self.calls = 0
 
@@ -42,17 +46,121 @@ class DetectionPredictionModel:
             (),
             {
                 "cpu": lambda self: self,
-                "numpy": lambda self: np.array([100, 100, 160, 200]),
+                "numpy": lambda coordinates: np.array(self.box),
             },
         )()
         box = SimpleNamespace(
-            conf=np.array([0.91]),
+            conf=np.array([self.confidence]),
             xyxy=[coordinates],
         )
         return [SimpleNamespace(boxes=[box])]
 
 
 class MonitoringRegressionsTest(unittest.TestCase):
+    def test_dashboard_names_the_closed_eye_without_counting_a_blink(self):
+        detector = DrowsinessDetector(smoothing_samples=1)
+        for i, (left, right, label) in enumerate([
+            (0.30, 0.30, "EYES OPEN"),
+            (0.12, 0.30, "LEFT EYE CLOSED"),
+            (0.30, 0.12, "RIGHT EYE CLOSED"),
+            (0.30, 0.30, "EYES OPEN"),
+            (None, None, "UNCERTAIN"),
+            (0.12, 0.12, "BOTH EYES CLOSED"),
+        ]):
+            data = detector.update(left, right, timestamp=i * 0.2)
+            self.assertEqual(eye_status_label(data), label)
+            self.assertEqual(data["blink_count"], 0)
+            self.assertFalse(data["prolonged_closure"])
+            if label in ("LEFT EYE CLOSED", "RIGHT EYE CLOSED"):
+                self.assertEqual(data["eye_state"], "ONE_EYE_CLOSED")
+
+    def test_partial_phone_needs_three_hits_and_watch_is_rejected(self):
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        model = DetectionPredictionModel()
+        for box, confidence in [([402, 247, 456, 356], 0.251),
+                                ([265, 207, 354, 438], 0.417)]:
+            tracker = PhoneTracker()
+            model.box, model.confidence = box, confidence
+            for i in range(3):
+                _, status = process_phone_frame(model, frame, i / 10, tracker)
+                self.assertTrue(status["available"])
+                self.assertEqual(status["confirmed"], i == 2)
+        model.box, model.confidence = [440, 220, 570, 310], 0.747
+        self.assertEqual(detect_phone_for_pipeline(model, frame), [])
+
+    def test_repeated_weak_hand_or_watch_never_becomes_a_phone(self):
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        model = DetectionPredictionModel()
+        tracker = PhoneTracker()
+        for i in range(30):
+            model.confidence = (0.563, 0.587, 0.555)[i % 3]
+            boxes, data = process_phone_frame(model, frame, i / 10, tracker)
+            self.assertTrue(data["available"])
+            self.assertEqual(boxes, [])
+            self.assertFalse(data["confirmed"])
+            self.assertEqual(data["total_events"], 0)
+
+        model.confidence = 0.91
+        for t in (3.0, 3.1):
+            _, data = process_phone_frame(model, frame, t, tracker)
+        self.assertTrue(data["confirmed"])
+        model.confidence = 0.563
+        boxes, data = process_phone_frame(model, frame, 3.2, tracker)
+        self.assertFalse(data["confirmed"])
+        self.assertEqual(boxes, [])
+
+    def test_close_watch_with_straps_and_similar_phone_boxes(self):
+        model = DetectionPredictionModel()
+        model.confidence = 0.555
+        model.box = [420, 350, 612, 434]
+        frame = np.full((480, 640, 3), (125, 145, 210), dtype=np.uint8)
+        for angle in (-18, 0, 20):
+            frame[:] = (125, 145, 210)
+            def rectangle(size, color):
+                corners = cv2.boxPoints(((510, 390), size, angle))
+                cv2.fillConvexPoly(frame, corners.astype(np.int32), color)
+            rectangle((44, 44), (240, 240, 240))
+            self.assertEqual(len(detect_phone_for_pipeline(model, frame)), 1)
+            rectangle((180, 40), (35, 30, 30))
+            rectangle((44, 44), (240, 240, 240))
+            tracker = PhoneTracker()
+            for i in range(12):
+                boxes, data = process_phone_frame(model, frame, i / 10, tracker)
+                self.assertTrue(data["available"])
+                self.assertEqual(boxes, [])
+                self.assertFalse(data["confirmed"])
+            self.assertEqual(tracker.total_events, 0)
+            rectangle((160, 60), (240, 240, 240))
+            self.assertEqual(len(detect_phone(model, frame)), 1)
+
+    def test_watch_like_box_never_starts_phone_track(self):
+        model = DetectionPredictionModel()
+        # Approximate screenshot geometry after undoing dashboard scaling.
+        model.box = [450, 416, 543, 480]
+        model.confidence = 0.587
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        tracker = PhoneTracker()
+        self.assertEqual(detect_phone(model, frame), [])
+        for i in range(20):
+            detections, status = process_phone_frame(model, frame, i / 10, tracker)
+            self.assertTrue(status["available"])
+            self.assertEqual(detections, [])
+            self.assertFalse(status["confirmed"])
+        self.assertEqual(tracker.total_events, 0)
+
+    def test_phone_candidates_survive_compact_box_filter(self):
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        model = DetectionPredictionModel()
+        for box, confidence in [
+            ([100, 100, 145, 190], 0.587),
+            ([100, 100, 190, 145], 0.587),
+            ([100, 100, 180, 170], 0.91),
+            ([100, 100, 250, 240], 0.587),
+        ]:
+            model.box, model.confidence = box, confidence
+            for detect in (detect_phone, detect_phone_for_pipeline):
+                self.assertEqual(len(detect(model, frame)), 1)
+
     def test_phone_prediction_does_not_pass_optional_augmentation(self):
         model = EmptyPredictionModel()
         frame = np.zeros((480, 640, 3), dtype=np.uint8)
