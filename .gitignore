@@ -8,6 +8,13 @@ venv/
 
 # Environment files
 .env
+.env.local
+.env.*.local
+
+# Local repository backups and test output
+*.bundle
+.pytest_cache/
+.coverage
 
 # Local driver history and SQLite sidecars
 /data/driver_events.sqlite3*

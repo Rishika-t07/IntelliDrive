@@ -33,7 +33,10 @@ DUPLICATE_CONTAINMENT_THRESHOLD = 0.75
 # Tracking
 MIN_TRACK_CONFIDENCE = 0.70
 MIN_UPRIGHT_CONFIDENCE = 0.20
+MIN_CLOSE_PHONE_CONFIDENCE = 0.12
 TRACK_HISTORY = 3
+PORTRAIT_WINDOW = 5
+PORTRAIT_MIN_CONFIDENCE = 0.45
 MIN_TRACK_HITS = 2
 TRACK_TIMEOUT = 0.8
 CONFIRMED_TIMEOUT = 0.5
@@ -180,6 +183,14 @@ def remove_duplicate_detections(detections):
 # PHONE DETECTION
 # =========================================================
 
+def close_phone_shape(box, frame_shape):
+    """A nearby portrait phone can appear wider when held at an angle."""
+    x1, y1, x2, y2 = box
+    width, height = x2 - x1, y2 - y1
+    return (1.65 * width <= height <= 3.2 * width
+            and width * height >= 0.085 * frame_shape[0] * frame_shape[1])
+
+
 def is_watch_like(box, confidence, frame):
     """Screen compact, low-confidence boxes before they can start phone tracks."""
     x1, y1, x2, y2 = box
@@ -293,6 +304,8 @@ class PhoneTracker:
         # Only admit weaker matches when the box is tall and substantial.
         def eligible(item):
             x1, y1, x2, y2 = item["box"]
+            if close_phone_shape(item["box"], frame_shape):
+                return item["confidence"] >= MIN_CLOSE_PHONE_CONFIDENCE
             upright = y2 - y1 >= max(1.9 * (x2 - x1), 0.15 * frame_shape[0])
             return item["confidence"] >= (
                 MIN_UPRIGHT_CONFIDENCE if upright else MIN_TRACK_CONFIDENCE
@@ -313,6 +326,7 @@ class PhoneTracker:
         # Mark existing tracks as missing this frame.
         for track in self.tracks.values():
             track["history"].append(False)
+            track["portrait_hits"].append(None)
 
         matched_track_ids = set()
 
@@ -379,6 +393,7 @@ class PhoneTracker:
                     "box": detection["box"],
                     "confidence": detection["confidence"],
                     "last_seen": timestamp,
+                    "portrait_hits": deque([None], maxlen=PORTRAIT_WINDOW),
                     "history": deque(
                         [True],
                         maxlen=TRACK_HISTORY
@@ -386,6 +401,12 @@ class PhoneTracker:
                 }
 
             detection["track_id"] = track_id
+
+            # A handset beside either ear may be obscured by fingers for a sample.
+            x1, y1, x2, y2 = detection["box"]
+            if (detection["confidence"] >= PORTRAIT_MIN_CONFIDENCE
+                    and y2 - y1 >= max(1.9 * (x2 - x1), 0.25 * frame_height)):
+                self.tracks[track_id]["portrait_hits"][-1] = timestamp
 
             matched_track_ids.add(track_id)
 
@@ -412,7 +433,12 @@ class PhoneTracker:
             )
 
             required = TRACK_HISTORY if track["confidence"] < MIN_TRACK_CONFIDENCE else MIN_TRACK_HITS
-            if hits >= required and recently_seen and track_id in matched_track_ids:
+            portrait = track["portrait_hits"]
+            intermittent_match = portrait[-1] is not None and sum(
+                hit is not None and timestamp - hit <= CONFIRMED_TIMEOUT
+                for hit in portrait
+            ) >= TRACK_HISTORY
+            if (hits >= required or intermittent_match) and recently_seen and track_id in matched_track_ids:
                 confirmed_ids.add(track_id)
 
         # Mark current detections.

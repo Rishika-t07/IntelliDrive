@@ -22,6 +22,7 @@ from ai_engine.camera import Camera
 from ai_engine.driver_alert import DriverAlerts
 from ai_engine.event_log import EventLog
 from ai_engine.emergency import EmergencySimulation
+from ai_engine.virtual_esp32 import Outputs, draw_indicators, simulate
 from ai_engine.notifications import contact_label, preview
 from ai_engine.drowsiness_detection import DrowsinessDetector
 from ai_engine.eye_detection import extract_eye_points, draw_eye_landmarks
@@ -45,8 +46,8 @@ PANEL_HEIGHT = 720
 
 # Phone detection
 PHONE_INFERENCE_INTERVAL = 2
-PHONE_CONFIDENCE_THRESHOLD = 0.20
-PHONE_IMAGE_SIZE = phone_detection.IMAGE_SIZE
+PHONE_CONFIDENCE_THRESHOLD = phone_detection.MIN_CLOSE_PHONE_CONFIDENCE
+PHONE_IMAGE_SIZE = 640
 
 
 def create_eye_detector():
@@ -114,6 +115,11 @@ def detect_phone_for_pipeline(model, frame):
             y2 = max(0, min(y2, frame_height - 1))
 
             if x2 <= x1 or y2 <= y1:
+                continue
+
+            # Keep the original candidate floor outside the close portrait case.
+            if (confidence < phone_detection.CONFIDENCE_THRESHOLD
+                    and not phone_detection.close_phone_shape((x1, y1, x2, y2), frame.shape)):
                 continue
 
             if phone_detection.is_watch_like((x1, y1, x2, y2), confidence, frame):
@@ -312,7 +318,8 @@ def draw_dashboard(
     warning=None,
     sos_summary=None,
     sos_count=None,
-    saved_sos=None
+    saved_sos=None,
+    indicators=None
 ):
     """Fixed-size, readable dashboard. Detection logic is not changed."""
 
@@ -334,400 +341,133 @@ def draw_dashboard(
             dtype=np.uint8
         )
         padded[:camera_view.shape[0]] = camera_view
+        if indicators is not None:
+            draw_indicators(padded[CAMERA_DISPLAY_HEIGHT:], indicators)
         camera_view = padded
 
     panel = np.zeros(
         (PANEL_HEIGHT, PANEL_WIDTH, 3),
         dtype=np.uint8
     )
-    panel[:] = (27, 27, 27)
-
-    white = (235, 235, 235)
-    muted = (165, 165, 165)
-    yellow = (0, 220, 255)
-    green = (75, 225, 100)
-    orange = (0, 165, 255)
-    red = (70, 70, 255)
-    blue = (205, 225, 255)
-    separator_color = (78, 78, 78)
-
-    margin = 18
-    gap = 24
-    col_width = (PANEL_WIDTH - 2 * margin - gap) // 2
-    left_x = margin
-    right_x = margin + col_width + gap
+    # OpenCV colors are BGR.
+    panel[:] = (29, 19, 12)
+    card = (49, 35, 23)
+    white = (251, 246, 236)
+    muted = (211, 187, 161)
+    accent = (249, 207, 93)
+    green = (177, 226, 79)
+    orange = (85, 192, 255)
+    red = (118, 112, 255)
+    margin = 24
     full_width = PANEL_WIDTH - 2 * margin
+    right_x = PANEL_WIDTH // 2 + 18
+    col_width = PANEL_WIDTH - margin - right_x
 
-    def text(
-        value,
-        px,
-        py,
-        color=white,
-        scale=0.36,
-        thickness=1,
-        max_width=None,
-        max_lines=2,
-        line_height=19
-    ):
-        if max_width is None:
-            max_width = full_width
+    def text(value, x, y, color=white, scale=0.40, thickness=1, width=full_width):
+        # Fit each reading to one row so long states cannot overwrite the next.
+        value = " ".join(str(value).split())
+        size = cv2.getTextSize(value, cv2.FONT_HERSHEY_SIMPLEX, scale, thickness)[0][0]
+        if size > width:
+            scale = max(0.30, scale * (width - 2) / size)
+        wrap_text(panel, value, x, y, width, color, scale=scale,
+                  thickness=thickness, max_lines=1)
 
-        return wrap_text(
-            panel,
-            str(value),
-            px,
-            py,
-            max_width,
-            color,
-            scale=scale,
-            thickness=thickness,
-            line_height=line_height,
-            max_lines=max_lines
-        )
+    def tile(x1, y1, x2, y2, fill=card):
+        cv2.rectangle(panel, (x1, y1), (x2, y2), fill, -1)
 
-    def rule(y):
-        cv2.line(
-            panel,
-            (margin, y),
-            (PANEL_WIDTH - margin, y),
-            separator_color,
-            1
-        )
-
-    def section_title(value, px, py, width):
-        text(
-            value,
-            px,
-            py,
-            yellow,
-            scale=0.43,
-            thickness=1,
-            max_width=width,
-            max_lines=1
-        )
-
-    # HEADER
-    text(
-        "INTELLIDRIVE",
-        margin,
-        34,
-        yellow,
-        scale=0.67,
-        thickness=2,
-        max_width=260,
-        max_lines=1
+    end = PANEL_WIDTH - 11
+    text("INTELLIDRIVE", margin, 32, white, 0.65, 2)
+    summary = "AI-POWERED DRIVER MONITORING" if sos_count is None else (
+        f"SIMULATED SOS | This session: {sos_count} | "
+        f"Saved total: {saved_sos if saved_sos is not None else 'N/A'}"
     )
+    text(summary, 205, 30, orange if sos_count else accent, width=PANEL_WIDTH - 229)
 
-    text(
-        "AI-POWERED DRIVER MONITORING" if sos_count is None
-        else f"SIMULATED SOS  |  This session: {sos_count}  |  Saved total: {saved_sos if saved_sos is not None else 'N/A'}",
-        margin + 205,
-        32,
-        yellow if sos_count or saved_sos else white,
-        scale=0.38 if sos_count is not None else 0.32,
-        max_width=full_width - 205,
-        max_lines=1
-    )
+    tile(10, 46, end, 85, (43, 29, 73) if warning else card)
+    tile(10, 46, 14, 85, red if warning else accent)
+    banner = f"ALERT: {warning}" if warning else (sos_summary or "Live driver monitoring")
+    text(banner, margin, 72, red if warning else white,
+         0.55 if warning else 0.43, 2 if warning else 1)
 
-    text(
-        f"ALERT: {warning}" if warning else (sos_summary or "Real-time eye, head-position and mobile-phone monitoring"),
-        margin,
-        61,
-        red if warning else (yellow if sos_summary else muted),
-        scale=0.52 if warning else (0.41 if sos_summary else 0.34),
-        thickness=2 if warning else 1,
-        max_lines=1
-    )
-
-    rule(82)
-
-    # DRIVER ATTENTION
-    section_title("DRIVER ATTENTION", margin, 111, full_width)
-
+    tile(10, 94, end, 183)
+    text("DRIVER ATTENTION", margin, 118, accent, 0.44)
     if score_data is None:
-        text(
-            "Attention score: NOT READY",
-            margin,
-            142,
-            orange,
-            scale=0.43,
-            thickness=2,
-            max_lines=1
-        )
-        text(
-            "Waiting for reliable eye tracking and a calibrated head pose.",
-            margin,
-            169,
-            orange,
-            scale=0.33,
-            max_lines=1
-        )
+        text("Attention score: NOT READY", margin, 145, orange, 0.51, 2)
+        text("Waiting for reliable eye tracking and a calibrated head pose.",
+             margin, 169, muted)
     else:
         risk = score_data.get("risk_level", "UNKNOWN")
-        risk_color = (
-            green if risk == "LOW"
-            else orange if risk == "MODERATE"
-            else red
-        )
-        text(
-            f"ATTENTION SCORE: {score_data.get('attention_score', 'N/A')} / 100",
-            margin,
-            143,
-            risk_color,
-            scale=0.46,
-            thickness=2,
-            max_lines=1
-        )
-        text(
-            f"RISK LEVEL: {risk}",
-            margin,
-            170,
-            risk_color,
-            scale=0.38,
-            thickness=1,
-            max_lines=1
-        )
+        risk_color = green if risk == "LOW" else orange if risk == "MODERATE" else red
+        score = score_data.get("attention_score")
+        text(f"{score if score is not None else 'N/A'} / 100", margin, 151,
+             white, 0.86, 2, width=245)
+        text(f"RISK LEVEL: {risk}", right_x, 147, risk_color, 0.52, 2, col_width)
+        tile(margin, 164, margin + full_width - 1, 170, (79, 61, 43))
+        if isinstance(score, (int, float)) and score > 0:
+            filled = round(full_width * min(score, 100) / 100)
+            if filled:
+                tile(margin, 164, margin + filled - 1, 170, risk_color)
 
-    rule(191)
+    def column(x, title, headline, color, readings):
+        tile(x - 14, 193, x + col_width + 13, 488)
+        text(title, x, 218, accent, 0.44)
+        text(headline, x, 246, color, 0.51, 1, col_width)
+        tile(x, 257, x + col_width, 257, (79, 61, 43))
+        for index, (label, tint) in enumerate(readings):
+            text(label, x, 277 + index * 22, tint, 0.39, width=col_width)
 
-    # EYE AND HEAD MONITORING IN TWO COLUMNS
-    section_title("EYE MONITORING", left_x, 222, col_width)
-    section_title("HEAD POSITION", right_x, 222, col_width)
-
-    # Eye monitoring column
-    ey = 254
-    row_gap = 22  # Keep both EAR threshold rows above the phone divider.
-
-    if eye_data is None:
-        text(
-            "Status: MANUAL CALIBRATION" if calibration_mode else "Waiting for eye landmarks...",
-            left_x,
-            ey,
-            white,
-            scale=0.32,
-            max_width=col_width
-        )
-    else:
-        state = eye_data.get("eye_state", "UNKNOWN")
-        text(
-            f"Eye state: {eye_status_label(eye_data)}",
-            left_x,
-            ey,
-            green if state == "OPEN" else orange,
-            scale=0.35,
-            max_width=col_width
-        )
-        ey += row_gap
-        text(
-            f"Left eye: {eye_data.get('left_eye_state', 'UNKNOWN')}",
-            left_x,
-            ey,
-            white,
-            scale=0.32,
-            max_width=col_width
-        )
-        ey += row_gap
-        text(
-            f"Right eye: {eye_data.get('right_eye_state', 'UNKNOWN')}",
-            left_x,
-            ey,
-            white,
-            scale=0.32,
-            max_width=col_width
-        )
-        ey += row_gap
-        text(
-            f"Left EAR: {safe_value(eye_data.get('left_ear'), 3)}",
-            left_x,
-            ey,
-            blue,
-            scale=0.32,
-            max_width=col_width
-        )
-        ey += row_gap
-        text(
-            f"Right EAR: {safe_value(eye_data.get('right_ear'), 3)}",
-            left_x,
-            ey,
-            blue,
-            scale=0.32,
-            max_width=col_width
-        )
-        ey += row_gap
-        text(
-            f"Blink count: {eye_data.get('blink_count', 0)}",
-            left_x,
-            ey,
-            white,
-            scale=0.34,
-            max_width=col_width
-        )
-        ey += row_gap
-        text(
-            f"Last blink: {safe_value(eye_data.get('last_closure_duration'))} sec",
-            left_x,
-            ey,
-            white,
-            scale=0.30,
-            max_width=col_width
-        )
-        ey += row_gap
+    eye_rows = []
+    eye_heading = "Manual calibration" if calibration_mode else "Waiting for eye landmarks..."
+    eye_color = orange
+    if eye_data is not None:
+        eye_heading = eye_status_label(eye_data)
+        prolonged = bool(eye_data.get("prolonged_closure"))
+        eye_color = red if prolonged else green if eye_data.get("eye_state") == "OPEN" else orange
         perclos = safe_value(eye_data.get("perclos"), 1)
-        perclos_label = "Collecting" if perclos == "N/A" else f"{perclos}%"
-        text(
-            f"PERCLOS: {perclos_label}",
-            left_x,
-            ey,
-            white,
-            scale=0.32,
-            max_width=col_width
-        )
-        ey += row_gap
-        prolonged = bool(eye_data.get("prolonged_closure", False))
-        text(
-            "Prolonged closure: YES" if prolonged else "Prolonged closure: NO",
-            left_x,
-            ey,
-            red if prolonged else green,
-            scale=0.30,
-            max_width=col_width
-        )
-        ey += row_gap
-        text(
-            f"EAR limits L: {safe_value(eye_data.get('left_close_threshold'), 3)} / "
-            f"{safe_value(eye_data.get('left_open_threshold'), 3)}",
-            left_x,
-            ey,
-            muted,
-            scale=0.27,
-            max_width=col_width
-        )
-        ey += 19
-        text(
-            f"EAR limits R: {safe_value(eye_data.get('right_close_threshold'), 3)} / "
-            f"{safe_value(eye_data.get('right_open_threshold'), 3)}",
-            left_x,
-            ey,
-            muted,
-            scale=0.27,
-            max_width=col_width
-        )
+        percentage = "Collecting" if perclos == "N/A" else f"{perclos}%"
+        eye_rows = [
+            (f"Left eye: {eye_data.get('left_eye_state', 'UNKNOWN')}", white),
+            (f"Right eye: {eye_data.get('right_eye_state', 'UNKNOWN')}", white),
+            (f"Left EAR: {safe_value(eye_data.get('left_ear'), 3)}", muted),
+            (f"Right EAR: {safe_value(eye_data.get('right_ear'), 3)}", muted),
+            (f"Blink count: {eye_data.get('blink_count', 0)}", white),
+            (f"Last blink: {safe_value(eye_data.get('last_closure_duration'))} sec", white),
+            (f"PERCLOS: {percentage}", white),
+            ("Prolonged closure: YES" if prolonged else "Prolonged closure: NO",
+             red if prolonged else green),
+        ]
+        for side in ("left", "right"):
+            close = safe_value(eye_data.get(f"{side}_close_threshold"), 3)
+            opened = safe_value(eye_data.get(f"{side}_open_threshold"), 3)
+            eye_rows.append((f"EAR limits {side[0].upper()}: {close} / {opened}", muted))
+    column(margin, "EYE MONITORING", eye_heading, eye_color, eye_rows)
 
-    # Head monitoring column
-    hy = 254
+    head_rows = []
+    direction = "Waiting for face landmarks..."
+    direction_color = orange
+    if head_data is not None:
+        direction = head_data.get("direction", "UNKNOWN")
+        face = head_data.get("face_detected")
+        calibrated = head_data.get("calibrated")
+        if face and calibrated and direction == "LOOKING FORWARD":
+            direction_color = green
+        progress = (f"Stay still: {head_data.get('calibration_progress', 0)}/"
+                    f"{head_data.get('calibration_required', 45)} samples")
+        head_rows = [
+            (f"Horizontal: {head_data.get('horizontal', 'UNKNOWN')}", white),
+            (f"Vertical: {head_data.get('vertical', 'UNKNOWN')}", white),
+            (f"Head tilt: {head_data.get('tilt', 'UNKNOWN')}", white),
+            (f"Yaw: {safe_value(head_data.get('yaw'), 1)} deg", muted),
+            (f"Pitch: {safe_value(head_data.get('pitch'), 1)} deg", muted),
+            (f"Roll: {safe_value(head_data.get('roll'), 1)} deg", muted),
+            ("Neutral calibration: COMPLETE" if calibrated else progress,
+             green if calibrated else orange),
+            ("Face: DETECTED" if face else "Face: NOT DETECTED", green if face else red),
+        ]
+    column(right_x, "HEAD POSITION", direction, direction_color, head_rows)
 
-    if head_data is None:
-        text(
-            "Waiting for face landmarks...",
-            right_x,
-            hy,
-            orange,
-            scale=0.33,
-            max_width=col_width
-        )
-    else:
-        text(
-            f"Main direction: {head_data.get('direction', 'UNKNOWN')}",
-            right_x,
-            hy,
-            green,
-            scale=0.32,
-            max_width=col_width
-        )
-        hy += row_gap
-        text(
-            f"Horizontal: {head_data.get('horizontal', 'UNKNOWN')}",
-            right_x,
-            hy,
-            blue,
-            scale=0.31,
-            max_width=col_width
-        )
-        hy += row_gap
-        text(
-            f"Vertical: {head_data.get('vertical', 'UNKNOWN')}",
-            right_x,
-            hy,
-            blue,
-            scale=0.31,
-            max_width=col_width
-        )
-        hy += row_gap
-        text(
-            f"Head tilt: {head_data.get('tilt', 'UNKNOWN')}",
-            right_x,
-            hy,
-            blue,
-            scale=0.31,
-            max_width=col_width
-        )
-        hy += row_gap
-        text(
-            f"Yaw: {safe_value(head_data.get('yaw'), 1)} deg",
-            right_x,
-            hy,
-            white,
-            scale=0.32,
-            max_width=col_width
-        )
-        hy += row_gap
-        text(
-            f"Pitch: {safe_value(head_data.get('pitch'), 1)} deg",
-            right_x,
-            hy,
-            white,
-            scale=0.32,
-            max_width=col_width
-        )
-        hy += row_gap
-        text(
-            f"Roll: {safe_value(head_data.get('roll'), 1)} deg",
-            right_x,
-            hy,
-            white,
-            scale=0.32,
-            max_width=col_width
-        )
-        hy += row_gap
-        head_calibrated = bool(head_data.get("calibrated", False))
-        text(
-            "Neutral calibration: COMPLETE"
-            if head_calibrated
-            else (
-                f"Stay still: {head_data.get('calibration_progress', 0)}/"
-                f"{head_data.get('calibration_required', 45)} samples"
-            ),
-            right_x,
-            hy,
-            green if head_calibrated else orange,
-            scale=0.29,
-            max_width=col_width
-        )
-        hy += row_gap
-        face_present = bool(head_data.get("face_detected", False))
-        text(
-            "Face: DETECTED" if face_present else "Face: NOT DETECTED",
-            right_x,
-            hy,
-            green if face_present else red,
-            scale=0.31,
-            max_width=col_width
-        )
-
-    # Vertical guide between columns
-    cv2.line(
-        panel,
-        (right_x - 13, 211),
-        (right_x - 13, 473),
-        separator_color,
-        1
-    )
-
-    rule(478)
-
-    # PHONE DETECTION
-    section_title("MOBILE PHONE DETECTION", margin, 510, full_width)
-
+    tile(10, 498, end, 608)
+    text("MOBILE PHONE DETECTION", margin, 522, accent, 0.44)
     phone_available = bool(phone_data.get("available", False))
     confirmed = bool(phone_data.get("confirmed", False))
     candidates = int(phone_data.get("candidate_count", 0))
@@ -745,52 +485,14 @@ def draw_dashboard(
         phone_status = "NO PHONE CANDIDATE IN SAMPLED FRAME"
         phone_color = green
 
-    text(
-        f"Detection status: {phone_status}",
-        margin,
-        540,
-        phone_color,
-        scale=0.36,
-        max_lines=1
-    )
-
-    text(
-        f"Confirmed phones: {phone_data.get('unique_phones', 0)}   "
-        f"Candidates: {candidates}",
-        margin,
-        567,
-        white,
-        scale=0.33,
-        max_lines=1
-    )
-
-    confidences = [
-        detection.get("confidence", 0.0)
-        for detection in phone_detections
-    ]
-    highest = max(confidences) * 100 if confidences else None
-
-    text(
-        "Highest candidate confidence: "
-        + (f"{highest:.1f}%" if highest is not None else "N/A"),
-        right_x,
-        567,
-        blue,
-        scale=0.31,
-        max_width=col_width
-    )
-
-    text(
-        f"Confirmed detection events: {phone_data.get('total_events', 0)}",
-        margin,
-        594,
-        white,
-        scale=0.32,
-        max_lines=1
-    )
-
-    # CALIBRATION STATUS AND CONTROLS
-    rule(619)
+    text(phone_status, margin, 549, phone_color, 0.48)
+    highest = max((d.get("confidence", 0.0) for d in phone_detections), default=None)
+    confidence = f"{highest:.1%}" if highest is not None else "N/A"
+    text(f"Confirmed phones: {phone_data.get('unique_phones', 0)}", margin, 573)
+    text(f"Candidates: {candidates}", right_x, 573)
+    text(f"Confirmed detection events: {phone_data.get('total_events', 0)}",
+         margin, 596, muted, width=col_width)
+    text(f"Highest confidence: {confidence}", right_x, 596, muted, width=col_width)
 
     if calibration_mode:
         step = {"open": "Open eyes", "waiting": "Press C next", "closed": "Close eyes"}
@@ -809,10 +511,10 @@ def draw_dashboard(
     text(
         calibration_label,
         margin,
-        646,
+        633,
         orange if calibration_mode else white,
-        scale=0.30,
-        max_lines=1
+        scale=0.38,
+        width=full_width
     )
 
     status_message = error_message if error_message else message
@@ -823,28 +525,28 @@ def draw_dashboard(
     text(
         f"Status: {status_message}",
         margin,
-        672,
+        657,
         status_color,
-        scale=0.29,
-        max_lines=1
+        scale=0.38,
+        width=full_width
     )
 
     text(
         "O: Open eyes   C: Closed eyes (optional calibration)   N: Recalibrate head",
         margin,
-        690,
+        682,
         white,
-        scale=0.29,
-        max_lines=1
+        scale=0.38,
+        width=full_width
     )
 
     text(
         f"R: Reset all   Q: Quit   Processing FPS: {fps:.1f}",
         margin,
-        709,
+        706,
         muted,
-        scale=0.28,
-        max_lines=1
+        scale=0.38,
+        width=full_width
     )
 
     return np.hstack((camera_view, panel))
@@ -854,7 +556,7 @@ def draw_dashboard(
 # ORIGINAL PIPELINE - UNCHANGED
 # =====================================================
 
-def main():
+def main(notifier=None):
 
     camera = Camera()
     alerts = DriverAlerts()
@@ -977,6 +679,7 @@ def main():
                         message,
                         smoothed_fps,
                         last_error,
+                        indicators=Outputs("CAMERA LOST"),
                         sos_count=emergency.simulated_count,
                         saved_sos=history.saved_sos
                     )
@@ -1238,12 +941,25 @@ def main():
                     active.add(emergency.EVENT)
                 elif outcome:
                     history.finish(emergency.EVENT, timestamp, outcome)
-                    alerts.voice.emergency("simulated" if outcome == "simulated" else "cancelled")
                     if outcome == "simulated":
-                        print(preview(recipient, datetime.now().astimezone()))
+                        completed = datetime.now().astimezone()
+                        if notifier is None:
+                            print(preview(recipient, completed))
+                            alerts.voice.emergency("simulated")
+                        else:
+                            notifier.notify(completed)
+                            alerts.voice.emergency(notifier.voice_prompt)
+                    else:
+                        alerts.voice.emergency("cancelled")
                 elif was_counting:
                     alerts.voice.emergency("cancelled")
                 history.update(timestamp, active, alerts.observable, last_score_data)
+
+                summary = emergency.summary
+                if notifier is not None:
+                    summary = f"{emergency.last_result} | {notifier.status}"
+                    if emergency.latched == "simulated":
+                        banner = f"SOS SIMULATED - {notifier.status}"
 
                 # FPS
                 elapsed = max(
@@ -1274,7 +990,9 @@ def main():
                     message,
                     smoothed_fps,
                     warning=banner or warning,
-                    sos_summary=emergency.summary,
+                    indicators=simulate(timestamp, emergency, warning, last_score_data,
+                                        last_phone_data, calibration_mode is not None),
+                    sos_summary=summary,
                     sos_count=emergency.simulated_count,
                     saved_sos=history.saved_sos
                 )
@@ -1311,6 +1029,7 @@ def main():
                     message,
                     smoothed_fps,
                     last_error,
+                    indicators=Outputs("ERROR"),
                     sos_count=emergency.simulated_count,
                     saved_sos=history.saved_sos
                 )
