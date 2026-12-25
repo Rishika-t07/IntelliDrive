@@ -1,5 +1,9 @@
 # IntelliDrive
 
+![Python 3.13](https://img.shields.io/badge/Python-3.13-225e95)
+![Platform Windows](https://img.shields.io/badge/Platform-Windows-156f83)
+![SOS simulation](https://img.shields.io/badge/SOS-Simulation_only-97500e)
+
 IntelliDrive is a webcam-based driver monitoring and emergency assistance
 prototype. It combines eye closure, head pose and phone detections into an
 attention score, displays warnings and plays local voice prompts.
@@ -7,6 +11,18 @@ attention score, displays warnings and plays local voice prompts.
 **Use for stationary demonstrations only.** The standard launch simulates SOS
 and ESP32 indicators locally. It does not contact anyone or operate hardware.
 No Gmail account, Telegram bot or physical board is required.
+
+[Run the monitor](#start-monitoring) · [Set up Python](#set-up-a-new-windows-environment) · [Project report](#project-report) · [Repository guide](#repository-guide)
+
+## What the prototype does
+
+| Feature | How it works |
+| --- | --- |
+| Eye and head monitoring | MediaPipe landmarks support individual eye states, blink tracking, PERCLOS and calibrated head pose. |
+| Phone detection | YOLOv8n and a tracker check repeated observations before confirming a phone. |
+| Driver feedback | The live dashboard shows attention scores, spoken warning prompts and virtual ESP32 indicators. |
+| Emergency simulation | A five-second countdown starts after five seconds of qualifying risk. Space cancels a pending simulation. |
+| Session review | SQLite records alert outcomes for a filterable offline report. |
 
 ## Project report
 
@@ -81,10 +97,16 @@ for the direct Python dependencies.
 | `ai_engine/event_log.py`, `ai_engine/analytics.py` | SQLite event history and report generator |
 | `models/` | Runtime face and phone models |
 | `tests/` | Automated regression tests |
+| `diagnostics/` | Interactive webcam and head pose checks |
+| `index.html`, `css/`, `js/` | Standalone web dashboard prototype, separate from the Python monitor |
+| `docs/` | Diagrams and project reports |
+| `archive/ai_engine.zip` | Historical source snapshot |
 | `data/` | Local session records and generated reports |
 
-Use the source files in `ai_engine/` for development. The root ZIP is an
-older snapshot. Gmail and Telegram are experimental, separately launched
+The live detector loads `models/yolov8n.pt`. The root `yolov8n.pt` is a
+different file retained for compatibility with the older detector.
+
+Gmail and Telegram are experimental, separately launched
 integrations. Their tests use simulated services and do not verify delivery.
 
 ## Start monitoring
@@ -122,6 +144,16 @@ py -3.13 -m venv .venv
 Check that `models/face_landmarker.task`, `models/yolov8n.pt` and the WAV
 prompts in `ai_engine/voices/david/` are present. The requirements file pins
 direct dependencies. Transitive dependencies, including PyTorch, may vary.
+
+## Manual webcam checks
+
+Close the live monitor first. Run one command at a time from the repository
+root and press Q in the camera window to exit.
+
+```powershell
+.\.venv\Scripts\python.exe -m diagnostics.camera_test
+.\.venv\Scripts\python.exe -m diagnostics.test_head_pose_monitor
+```
 
 ## Demonstrate the system
 
