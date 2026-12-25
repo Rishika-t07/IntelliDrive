@@ -74,6 +74,51 @@ class MonitoringRegressionsTest(unittest.TestCase):
             if label in ("LEFT EYE CLOSED", "RIGHT EYE CLOSED"):
                 self.assertEqual(data["eye_state"], "ONE_EYE_CLOSED")
 
+    def test_intermittent_handset_on_either_side(self):
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        model = DetectionPredictionModel()
+        model.confidence = 0.549
+        for x in (365, 175):
+            tracker = PhoneTracker()
+            model.box = [x, 240, x + 100, 438]
+            for i, visible in enumerate((True, False, True, False, True, False)):
+                _, status = process_phone_frame(
+                    model if visible else EmptyPredictionModel(), frame, i / 10, tracker)
+                self.assertEqual(status["confirmed"], i == 4)
+
+    def test_sparse_or_weak_handset_hits_do_not_confirm(self):
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        model = DetectionPredictionModel()
+        model.box = [365, 240, 465, 438]
+        for model.confidence, interval in ((0.549, 0.2), (0.25, 0.1)):
+            tracker = PhoneTracker()
+            for i in range(5):
+                _, status = process_phone_frame(
+                    model if i % 2 == 0 else EmptyPredictionModel(), frame, i * interval, tracker)
+                self.assertFalse(status["confirmed"])
+
+    def test_close_portrait_phone_needs_three_hits(self):
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        model = DetectionPredictionModel()
+        for box, confidence in [([343, 145, 493, 426], 0.37),
+                                ([343, 145, 475, 451], 0.16)]:
+            model.box, model.confidence = box, confidence
+            tracker = PhoneTracker()
+            for i in range(3):
+                _, status = process_phone_frame(model, frame, i / 10, tracker)
+                self.assertEqual(status["candidate_count"], 1)
+                self.assertEqual(status["confirmed"], i == 2)
+            _, status = process_phone_frame(EmptyPredictionModel(), frame, 0.3, tracker)
+            self.assertFalse(status["confirmed"])
+
+    def test_weak_small_or_broad_objects_are_still_rejected(self):
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        model = DetectionPredictionModel()
+        model.confidence = 0.16
+        for box in ([100, 100, 155, 215], [100, 100, 300, 340]):
+            model.box = box
+            self.assertEqual(detect_phone_for_pipeline(model, frame), [])
+
     def test_partial_phone_needs_three_hits_and_watch_is_rejected(self):
         frame = np.zeros((480, 640, 3), dtype=np.uint8)
         model = DetectionPredictionModel()

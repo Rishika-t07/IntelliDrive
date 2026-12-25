@@ -33,7 +33,7 @@ footer{padding:18px 0 30px}#empty{text-align:center;padding:24px}
 <select id="outcome" aria-label="Outcome"><option value="">All outcomes</option></select>
 <button id="reset">Reset</button></div></div>
 <section style="margin-bottom:16px;border-left:5px solid #088878" aria-live="polite">
-<strong id="sos"></strong> · No messages sent<br><small id="sosDetails"></small>
+<strong id="sos"></strong> · Simulation history<br><small id="sosDetails"></small>
 </section>
 <div class="grid" aria-live="polite">
 <article>Events<strong id="total"></strong><small>Overlaps counted separately</small></article>
@@ -49,7 +49,7 @@ footer{padding:18px 0 30px}#empty{text-align:center;padding:24px}
 <thead><tr><th>Local time</th><th>Event</th><th>Score / 100</th><th>Risk</th><th>Duration</th><th>Outcome</th></tr></thead>
 <tbody id="history"></tbody></table></div><div id="empty" hidden>No events match this selection.</div></section>
 <footer>Scores represent alert onset only. Missing scores are excluded from the mean. Open events have no recorded end.
-Countdown outcomes marked simulated are local tests. No message was sent.
+Simulated countdowns are tests. This report does not track message delivery.
 Run python -m ai_engine.analytics again to refresh this snapshot.</footer>
 </main>
 <script type="application/json" id="data">__ROWS__</script>

@@ -13,6 +13,7 @@ class AlertTest(unittest.TestCase):
                 with wave.open(str(VOICE_DIR / (name + ".wav")), "rb") as clip:
                     self.assertTrue(any(clip.readframes(clip.getnframes())))
             for label, name in [("Look forward", "forward"), ("Phone detected", "phone"),
+                                ("Face not visible", "face"),
                                 ("CRITICAL - Eyes closed", "eyes")]:
                 DriverAlerts().voice.warning(label, label.startswith("CRITICAL"))
                 sound.PlaySound.assert_called_with(str(VOICE_DIR / (name + ".wav")), 14)

@@ -13,6 +13,7 @@ except ImportError:
 VOICE_DIR = Path(__file__).with_name("voices") / "david"
 VOICE_PROMPTS = {
     "CRITICAL - Eyes closed": "eyes",
+    "Face not visible": "face",
     "Look forward": "forward",
     "Phone detected": "phone",
 }
