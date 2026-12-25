@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">IntelliDrive ESP32 integration</title>
+<desc id="desc">The Python monitoring loop drives virtual lights and a buzzer status on the dashboard. A proposed USB serial connection would send the same output state to ESP32 firmware controlling three LEDs and a buzzer.</desc>
+<defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#507083"/></marker></defs>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#f2f6f8" stroke="none"/>
+<rect x="0" y="0" width="1600" height="132" rx="0" fill="#102b40" stroke="none"/>
+<text x="52" y="48" font-size="22" font-weight="700" fill="#6ce0c8">INTELLIDRIVE</text>
+<text x="50" y="103" font-size="46" font-weight="700" fill="white">ESP32 integration</text>
+<text x="1080" y="80" font-size="23" font-weight="400" fill="#d6e8f2">Virtual indicators and proposed hardware</text>
+<text x="50" y="186" font-size="20" font-weight="700" fill="#007568">01    WORKING SIMULATION</text>
+<text x="50" y="504" font-size="20" font-weight="700" fill="#a84819">02    PROPOSED HARDWARE</text>
+<rect x="50" y="210" width="372" height="230" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="74" y="253" font-size="26" font-weight="700" fill="#102b40">Monitoring pipeline</text>
+<text x="74" y="293" font-size="20" font-weight="400" fill="#405b70">Python reads the current alert,</text>
+<text x="74" y="323" font-size="20" font-weight="400" fill="#405b70">attention risk, phone status</text>
+<text x="74" y="353" font-size="20" font-weight="400" fill="#405b70">and SOS timer on each frame.</text>
+<text x="74" y="383" font-size="20" font-weight="400" fill="#405b70"></text>
+<text x="74" y="413" font-size="20" font-weight="400" fill="#405b70">Voice prompts play separately.</text>
+<rect x="502" y="210" width="404" height="230" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="526" y="253" font-size="26" font-weight="700" fill="#102b40">Virtual ESP32</text>
+<text x="526" y="293" font-size="20" font-weight="400" fill="#405b70">simulate() selects a mode and</text>
+<text x="526" y="323" font-size="20" font-weight="400" fill="#405b70">four on/off values for the display.</text>
+<rect x="526" y="370" width="356" height="47" rx="8" fill="#e3edf9" stroke="none"/>
+<text x="542" y="400" font-size="19" font-weight="600" fill="#245eaa">Green   /   Yellow   /   Red   /   Buzzer</text>
+<path d="M422 325H498" fill="none" stroke="#507083" stroke-width="2.6"  marker-end="url(#tip)"/>
+<path d="M906 325H982" fill="none" stroke="#507083" stroke-width="2.6"  marker-end="url(#tip)"/>
+<rect x="986" y="210" width="564" height="230" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="1010" y="253" font-size="26" font-weight="700" fill="#102b40">Live dashboard</text>
+<text x="1010" y="293" font-size="20" font-weight="400" fill="#405b70"></text>
+<circle cx="1021" cy="287" r="9" fill="#008469"/>
+<text x="1066" y="293" font-size="19" font-weight="400" fill="#405b70">Normal</text>
+<text x="1378" y="293" font-size="18" font-weight="600" fill="#102b40">Buzzer off</text>
+<circle cx="1021" cy="325" r="9" fill="#de9e13"/>
+<text x="1066" y="331" font-size="19" font-weight="400" fill="#405b70">Caution, warning or tracking loss</text>
+<text x="1378" y="331" font-size="18" font-weight="600" fill="#102b40">Buzzer off</text>
+<circle cx="1021" cy="363" r="9" fill="#c63c3b"/>
+<text x="1066" y="369" font-size="19" font-weight="400" fill="#405b70">Critical alert or countdown</text>
+<text x="1378" y="369" font-size="18" font-weight="600" fill="#102b40">Buzzer on</text>
+<circle cx="1021" cy="401" r="9" fill="#de9e13"/>
+<circle cx="1044" cy="401" r="9" fill="#c63c3b"/>
+<text x="1066" y="407" font-size="19" font-weight="400" fill="#405b70">Simulated SOS</text>
+<text x="1378" y="407" font-size="18" font-weight="600" fill="#102b40">Flash + buzzer</text>
+<path d="M704 440V483H375V526" fill="none" stroke="#507083" stroke-width="2.6" stroke-dasharray="8 6" marker-end="url(#tip)"/>
+<text x="730" y="490" font-size="19" font-weight="600" fill="#a84819">Future connection using the same output state</text>
+<rect x="50" y="530" width="372" height="190" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="74" y="573" font-size="26" font-weight="700" fill="#102b40">Laptop serial adapter</text>
+<text x="74" y="613" font-size="20" font-weight="400" fill="#405b70">Call serial_frame() to encode</text>
+<text x="74" y="643" font-size="20" font-weight="400" fill="#405b70">one JSON record per line.</text>
+<text x="74" y="673" font-size="20" font-weight="400" fill="#405b70">Send it over USB serial.</text>
+<rect x="502" y="530" width="404" height="190" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="526" y="573" font-size="26" font-weight="700" fill="#102b40">ESP32 firmware</text>
+<text x="526" y="613" font-size="20" font-weight="400" fill="#405b70">Read and validate each record.</text>
+<text x="526" y="643" font-size="20" font-weight="400" fill="#405b70">Map output flags to GPIO pins.</text>
+<text x="526" y="673" font-size="20" font-weight="400" fill="#405b70">Handle loss of the serial link.</text>
+<rect x="986" y="530" width="564" height="190" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="1010" y="573" font-size="26" font-weight="700" fill="#102b40">Physical indicators</text>
+<text x="1010" y="613" font-size="20" font-weight="400" fill="#405b70">Three GPIO outputs drive separate LEDs, each</text>
+<text x="1010" y="643" font-size="20" font-weight="400" fill="#405b70">with a current-limiting resistor. A fourth output</text>
+<text x="1010" y="673" font-size="20" font-weight="400" fill="#405b70">controls the buzzer through a driver circuit.</text>
+<path d="M422 625H498" fill="none" stroke="#507083" stroke-width="2.6" stroke-dasharray="8 6" marker-end="url(#tip)"/>
+<path d="M906 625H982" fill="none" stroke="#507083" stroke-width="2.6" stroke-dasharray="8 6" marker-end="url(#tip)"/>
+<rect x="50" y="755" width="1500" height="106" rx="16" fill="#102b40" stroke="none"/>
+<text x="76" y="795" font-size="18" font-weight="700" fill="#6ce0c8">EXAMPLE OUTPUT    /    ENCODER AVAILABLE, SERIAL TRANSMISSION NOT IMPLEMENTED</text>
+<text x="76" y="836" font-family="Consolas, monospace" font-size="22" fill="white">{"mode": "DROWSINESS", "green": false, "yellow": false, "red": true, "buzzer": true}</text></g></svg>

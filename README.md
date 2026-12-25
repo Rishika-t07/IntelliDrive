@@ -8,6 +8,66 @@ attention score, displays warnings and plays local voice prompts.
 and ESP32 indicators locally. It does not contact anyone or operate hardware.
 No Gmail account, Telegram bot or physical board is required.
 
+## Project report
+
+[Read the PDF](docs/IntelliDrive-Project-Report.pdf) or download the
+[editable Word report](docs/IntelliDrive-Project-Report.docx).
+For an interactive offline copy, download the [HTML report](docs/IntelliDrive-Project-Report.html)
+using GitHub’s **Download raw file** button and open it in a browser.
+Select any diagram to enlarge it. The report includes all five diagrams.
+
+## System architecture
+
+![IntelliDrive system architecture](docs/system-architecture.svg)
+
+The webcam supplies frames to two parallel analysis paths. MediaPipe landmarks
+support eye and head tracking, while YOLO detects phones independently.
+Prolonged eye closure can start the SOS timer even before a score is available.
+
+[Download the slide-sized architecture diagram](docs/system-architecture.png)
+
+## AI monitoring workflow
+
+![IntelliDrive monitoring loop and simulated SOS path](docs/monitoring-workflow.svg)
+
+The loop reuses the latest phone result between sampled frames. If the camera
+stops returning frames, the pipeline interrupts active events and retries capture.
+If only the face is missing, phone monitoring continues without an attention score.
+
+[Download the slide-sized workflow PNG](docs/monitoring-workflow.png)
+
+## Emergency SOS decision flow
+
+![IntelliDrive SOS timing, recovery and cancellation](docs/emergency-sos.svg)
+
+The five-second countdown is part of the ten-second total. Press Space during
+the countdown to acknowledge the episode. After acknowledgement or completion,
+the simulation waits for recovery before another SOS can start.
+
+[Download the slide-sized SOS diagram](docs/emergency-sos.png)
+
+## ESP32 integration
+
+![Virtual indicators and proposed USB serial connection to an ESP32](docs/esp32-integration.svg)
+
+Solid arrows show the running simulation. The buzzer indicator is visual.
+The dashed path is a proposed extension. The existing `Outputs.serial_frame()`
+helper encodes the state as newline-delimited JSON. The live loop does not
+open a serial port. Board firmware, pin assignments and circuit validation
+remain future work.
+
+[Download the slide-sized ESP32 diagram](docs/esp32-integration.png)
+
+## Technology stack
+
+![IntelliDrive technologies and their roles in the Windows prototype](docs/technology-stack.svg)
+
+The live dashboard uses OpenCV. The offline report uses HTML, CSS and
+JavaScript to explore events saved in SQLite. See [requirements.txt](requirements.txt)
+for the direct Python dependencies.
+
+[Download the slide-sized technology overview](docs/technology-stack.png)
+
 ## Repository guide
 
 | Path | Purpose |
