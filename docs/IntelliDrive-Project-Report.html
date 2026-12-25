@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IntelliDrive project report</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#203950;background:#f5f8fa;font:17px/1.62 'Segoe UI',sans-serif}header{background:#102b40;color:white;padding:52px 6%}header div,main{max-width:1100px;margin:auto}header strong{letter-spacing:.16em;font-size:14px;color:#78e3c8}h1{font-size:clamp(44px,7vw,76px);margin:10px 0;letter-spacing:-.04em;line-height:1.1}header p{font-size:21px;margin:0 0 26px}button{font:inherit;color:inherit;cursor:pointer}header button,dialog button{border:none;background:#8eead6;color:#102b40;border-radius:6px;padding:7px 16px;font-weight:600;font-size:15px}nav{display:flex;gap:24px;overflow:auto;position:sticky;top:0;background:white;padding:15px max(5%,calc((100% - 1100px)/2));border-bottom:1px solid #ccdce4;z-index:1}a{white-space:nowrap;color:#00695f;text-decoration:none;font-weight:600;font-size:15px}a:hover{text-decoration:underline}section{scroll-margin-top:70px;padding:32px 0;border-bottom:1px solid #ccdce4}main{width:90%}h2,h3{color:#102b40;line-height:1.22;margin:0 0 18px}h2{font-size:32px}h3{font-size:22px;margin-top:26px}section>:first-child{margin-top:0}main p,ul{max-width:86ch}figure{margin:26px 0}button.diagram{display:block;width:100%;border:1px solid #cfdee5;border-radius:10px;overflow:hidden;padding:0;cursor:zoom-in}svg{display:block;width:100%;height:auto}figcaption,.note{font-size:14px;color:#536779;margin-top:10px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;background:white}td,th{padding:12px;text-align:left;border-bottom:1px solid #dbe4ea}th{color:white;background:#16465b}tr:nth-child(odd){background:#edf4f6}dialog{width:96vw;max-width:1680px;padding:12px;border:none;border-radius:10px}dialog::backdrop{background:#102b40df}dialog div{overflow:auto;margin-top:10px}dialog svg{min-width:1150px}
+@media print{body{font-size:10.5pt;background:white;color:black}nav,button:not(.diagram),dialog{display:none}header{background:white;color:black;padding:0}header strong{color:black}h1{font-size:26pt}header p{font-size:14pt}main{width:100%}section{break-before:page;padding:0;border:0}section:first-child{break-before:auto}figure,table,tr{break-inside:avoid}h3,h2{break-after:avoid}h2{font-size:16pt}h3{font-size:13pt;margin:12px 0 4px}p,figure{margin:7px 0}.note,figcaption{font-size:9pt}td,th{padding:6px}th{color:black}*{print-color-adjust:exact}}
+</style>
+<header><div><strong>PROJECT REPORT</strong><h1>IntelliDrive</h1><p>AI-powered driver monitoring and emergency assistance</p><button onclick="window.print()">Print or save as PDF</button></div></header>
+<nav aria-label="Report sections"><a href="#s0">Overview</a><a href="#s1">Architecture</a><a href="#s2">Technology</a><a href="#s3">Detection</a><a href="#s4">Scoring</a><a href="#s5">SOS simulation</a><a href="#s6">Virtual ESP32</a><a href="#s7">Results</a></nav><main><section id="s0">
+<h3>Abstract</h3>
+<p>IntelliDrive uses a single webcam to detect prolonged eye closure, changes in head orientation and visible mobile phones. A Python application combines these observations into an attention score, gives spoken warnings and simulates an emergency countdown. It records alert outcomes in a local database so a reviewer can examine what happened after a session.</p>
+<p>The prototype passed 71 automated tests. Stationary webcam demonstrations also revealed two practical problems. A watch could resemble a phone, and brief losses of eye tracking could interrupt an SOS countdown. These observations informed the tracking and timing rules. The project has yet to measure detection accuracy across drivers or driving conditions.</p>
+<h3>Problem statement</h3>
+<p>A single image can show a blink, a sideways glance or a hand beside the face. It cannot establish how long the condition lasted. The design problem is to decide when repeated observations justify a warning, when missing data should suspend a decision and when a sustained condition should trigger an emergency simulation.</p>
+<h3>Objectives</h3>
+<ul>
+<li>Use one camera for simultaneous monitoring of the eyes, head and phone activity.</li>
+<li>Distinguish temporary observations from persistent conditions and explain each warning through the dashboard.</li>
+<li>Allow recovery or manual cancellation before a simulated SOS and retain an event history for review.</li>
+</ul>
+<h3>Scope</h3>
+<p>The evaluated configuration runs locally on a Windows laptop for stationary demonstrations. It displays virtual hardware indicators. It does not control a vehicle, contact emergency services or establish that a driver is fit to drive.</p>
+<p class="note">Implementation baseline: IntelliDrive repository, feature/ai-monitoring, commit 48414b4. The five figures document this implementation.</p>
+</section><section id="s1"><h2>1   System architecture</h2>
+<p>The combined pipeline opens the webcam once. It passes each frame to a shared face model and samples the same camera stream for phone detection. This design allows the application to keep looking for phones when it loses the face.</p>
+<figure><button class="diagram" aria-label="Enlarge Architecture diagram"><svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="system-architecture-title system-architecture-desc">
+<title id="system-architecture-title">IntelliDrive system architecture</title>
+<desc id="system-architecture-desc">One webcam feeds MediaPipe eye and head analysis and YOLO phone tracking. The combined pipeline calculates risk, issues warnings and simulates SOS. Local outputs include audio, a live dashboard with virtual hardware, and SQLite history for an offline report.</desc>
+<defs><marker id="system-architecture-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#527489"/></marker></defs>
+<rect width="1600" height="900" fill="#f2f6f8"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="132" rx="0" fill="#102b40" stroke="none"/>
+<text x="52" y="48" font-size="22" font-weight="700" fill="#6ce0c8">INTELLIDRIVE</text>
+<text x="50" y="103" font-size="46" font-weight="700" fill="white">System architecture</text>
+<text x="1110" y="82" font-size="21" font-weight="400" fill="#d6e8f2">Driver monitoring and emergency assistance</text>
+<text x="50" y="182" font-size="20" font-weight="700" fill="#007568">01    CAPTURE</text>
+<text x="354" y="182" font-size="20" font-weight="700" fill="#007568">02    PERCEPTION</text>
+<text x="780" y="182" font-size="20" font-weight="700" fill="#245eaa">03    DECISIONS</text>
+<text x="1222" y="182" font-size="20" font-weight="700" fill="#a84819">04    LOCAL OUTPUTS</text>
+<rect x="50" y="343" width="242" height="190" rx="16" fill="white" stroke="#cfdee5"/>
+<rect x="70" y="363" width="32" height="5" rx="2" fill="#007568" stroke="none"/>
+<text x="70" y="401" font-size="25" font-weight="700" fill="#102b40">Webcam</text>
+<text x="70" y="435" font-size="20" font-weight="400" fill="#405b70">OpenCV captures</text>
+<text x="70" y="464" font-size="20" font-weight="400" fill="#405b70">one frame stream</text>
+<text x="70" y="493" font-size="20" font-weight="400" fill="#405b70">for all detectors.</text>
+<rect x="354" y="213" width="356" height="290" rx="16" fill="white" stroke="#cfdee5"/>
+<rect x="374" y="233" width="32" height="5" rx="2" fill="#007568" stroke="none"/>
+<text x="374" y="271" font-size="25" font-weight="700" fill="#102b40">Face landmarks</text>
+<text x="374" y="305" font-size="20" font-weight="400" fill="#405b70">MediaPipe runs once per frame.</text>
+<text x="374" y="352" font-size="21" font-weight="700" fill="#007568">Eye monitoring</text>
+<text x="374" y="381" font-size="19" font-weight="400" fill="#405b70">Eye aspect ratio, blinks, PERCLOS</text>
+<text x="374" y="432" font-size="21" font-weight="700" fill="#007568">Head pose</text>
+<text x="374" y="461" font-size="19" font-weight="400" fill="#405b70">Calibrated yaw, pitch and roll</text>
+<rect x="354" y="535" width="356" height="161" rx="16" fill="white" stroke="#cfdee5"/>
+<rect x="374" y="555" width="32" height="5" rx="2" fill="#007568" stroke="none"/>
+<text x="374" y="593" font-size="25" font-weight="700" fill="#102b40">Phone detection</text>
+<text x="374" y="627" font-size="20" font-weight="400" fill="#405b70">YOLOv8n samples alternate</text>
+<text x="374" y="656" font-size="20" font-weight="400" fill="#405b70">frames. The tracker confirms</text>
+<text x="374" y="685" font-size="20" font-weight="400" fill="#405b70">repeated detections.</text>
+<path d="M292 438H322V358H348" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#system-architecture-arrow)"/>
+<path d="M322 438V613H348" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#system-architecture-arrow)"/>
+<rect x="780" y="213" width="372" height="483" rx="16" fill="#e3edf9" stroke="#bccfe7"/>
+<text x="802" y="252" font-size="26" font-weight="700" fill="#245eaa">Combined pipeline</text>
+<text x="802" y="298" font-size="22" font-weight="700" fill="#102b40">Attention score</text>
+<text x="802" y="327" font-size="20" font-weight="400" fill="#405b70">Eye, head and phone signals</text>
+<text x="802" y="353" font-size="20" font-weight="400" fill="#405b70">produce a score from 0 to 100</text>
+<text x="802" y="379" font-size="20" font-weight="400" fill="#405b70">when eyes and pose are reliable.</text>
+<text x="802" y="437" font-size="22" font-weight="700" fill="#102b40">Driver alerts</text>
+<text x="802" y="466" font-size="20" font-weight="400" fill="#405b70">Timed rules prioritize warnings</text>
+<text x="802" y="492" font-size="20" font-weight="400" fill="#405b70">from observations and risk.</text>
+<text x="802" y="550" font-size="22" font-weight="700" fill="#102b40">SOS simulation</text>
+<text x="802" y="579" font-size="20" font-weight="400" fill="#405b70">Closed eyes or critical risk start</text>
+<text x="802" y="605" font-size="20" font-weight="400" fill="#405b70">the timer. Countdown begins at</text>
+<text x="802" y="631" font-size="20" font-weight="400" fill="#405b70">5 s and completes at 10 s of</text>
+<text x="802" y="657" font-size="20" font-weight="400" fill="#405b70">uninterrupted qualifying input.</text>
+<path d="M710 358H774" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#system-architecture-arrow)"/>
+<path d="M710 613H774" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#system-architecture-arrow)"/>
+<rect x="1222" y="213" width="328" height="142" rx="16" fill="white" stroke="#cfdee5"/>
+<rect x="1242" y="233" width="32" height="5" rx="2" fill="#a84819" stroke="none"/>
+<text x="1242" y="271" font-size="25" font-weight="700" fill="#102b40">Live dashboard</text>
+<text x="1242" y="305" font-size="20" font-weight="400" fill="#405b70">Camera, risk and SOS status</text>
+<text x="1242" y="334" font-size="20" font-weight="400" fill="#405b70">Virtual ESP32 LEDs and buzzer</text>
+<path d="M1152 284H1216" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#system-architecture-arrow)"/>
+<rect x="1222" y="371" width="328" height="137" rx="16" fill="white" stroke="#cfdee5"/>
+<rect x="1242" y="391" width="32" height="5" rx="2" fill="#a84819" stroke="none"/>
+<text x="1242" y="429" font-size="25" font-weight="700" fill="#102b40">Voice alerts</text>
+<text x="1242" y="463" font-size="20" font-weight="400" fill="#405b70">Offline Windows audio</text>
+<text x="1242" y="492" font-size="20" font-weight="400" fill="#405b70">Warnings and SOS prompts</text>
+<path d="M1152 440H1216" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#system-architecture-arrow)"/>
+<rect x="1222" y="524" width="328" height="172" rx="16" fill="white" stroke="#cfdee5"/>
+<rect x="1242" y="544" width="32" height="5" rx="2" fill="#a84819" stroke="none"/>
+<text x="1242" y="582" font-size="25" font-weight="700" fill="#102b40">Event history</text>
+<text x="1242" y="616" font-size="20" font-weight="400" fill="#405b70">SQLite stores alert outcomes.</text>
+<text x="1242" y="645" font-size="20" font-weight="400" fill="#405b70">Generate an offline HTML</text>
+<text x="1242" y="674" font-size="20" font-weight="400" fill="#405b70">report to review events.</text>
+<path d="M1152 610H1216" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#system-architecture-arrow)"/>
+<rect x="50" y="739" width="1500" height="118" rx="16" fill="#102b40" stroke="none"/>
+<text x="76" y="781" font-size="18" font-weight="700" fill="#6ce0c8">DEFAULT MODE</text>
+<text x="76" y="820" font-size="24" font-weight="700" fill="white">Local simulation only</text>
+<text x="416" y="781" font-size="18" font-weight="700" fill="#6ce0c8">OPTIONAL SERVICES</text>
+<text x="416" y="820" font-size="21" font-weight="400" fill="white">Gmail and Telegram require separate setup.</text>
+<text x="1018" y="781" font-size="18" font-weight="700" fill="#6ce0c8">FUTURE HARDWARE</text>
+<text x="1018" y="820" font-size="21" font-weight="400" fill="white">Physical ESP32, LEDs and buzzer</text>
+</g></svg>
+</button>
+<figcaption>Figure 1. The two observation paths feed the same warning, display and logging loop.</figcaption></figure>
+<h3>Shared face analysis</h3>
+<p>MediaPipe supplies facial landmarks for both eyes and head pose. OpenCV draws the detected eye contours on a display copy. The phone detector receives the original image, so it does not have to interpret the colored overlays.</p>
+<h3>What happens when a signal disappears</h3>
+<p>If the face disappears, the dashboard withholds the attention score. If the phone model fails, the application flags phone detection as unavailable and omits the phone penalty. A low risk score in that state says nothing about whether a phone was present.</p>
+<p>A failed camera read interrupts pending events. The application shows the camera error and retries rather than continuing to time the last visible pose.</p>
+<p class="note">Implementation sources: ai_engine/combined_pipeline.py, camera.py and head_pose.py.</p>
+</section><section id="s2"><h2>2   Implementation and dependencies</h2>
+<p>The development environment uses Python 3.13 on Windows. The project loads two local models, face_landmarker.task for facial landmarks and yolov8n.pt for object detection. The application supplies the tracking rules and scoring logic.</p>
+<figure><button class="diagram" aria-label="Enlarge Technology diagram"><svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="technology-stack-title technology-stack-desc">
+<title id="technology-stack-title">IntelliDrive technology stack</title>
+<desc id="technology-stack-desc">Python coordinates OpenCV, MediaPipe and YOLOv8n. Local rules trigger voice alerts and virtual indicators. SQLite stores alert events for an offline HTML report.</desc>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#f2f6f8" stroke="none"/>
+<rect x="0" y="0" width="1600" height="132" rx="0" fill="#102b40" stroke="none"/>
+<text x="52" y="48" font-size="22" font-weight="700" fill="#6ce0c8">INTELLIDRIVE</text>
+<text x="50" y="103" font-size="46" font-weight="700" fill="white">Technology stack</text>
+<text x="1170" y="80" font-size="22" font-weight="400" fill="#d6e8f2">Windows prototype   /   Local mode</text>
+<text x="76" y="181" font-size="18" font-weight="700" fill="#405b70">FUNCTION</text>
+<text x="425" y="181" font-size="18" font-weight="700" fill="#405b70">TECHNOLOGY</text>
+<text x="907" y="181" font-size="18" font-weight="700" fill="#405b70">ROLE IN INTELLIDRIVE</text>
+<rect x="50" y="198" width="1500" height="84" rx="16" fill="white" stroke="#cbdbe4"/>
+<rect x="73" y="223" width="44" height="34" rx="9" fill="#007568" stroke="none"/>
+<text x="83" y="247" font-size="20" font-weight="700" fill="white">01</text>
+<text x="133" y="248" font-size="23" font-weight="700" fill="#102b40">Capture and display</text>
+<text x="425" y="233" font-size="23" font-weight="700" fill="#007568">Python 3.13 and OpenCV</text>
+<text x="425" y="262" font-size="18" font-weight="400" fill="#405b70">opencv-python 5.1.0.95</text>
+<text x="907" y="233" font-size="20" font-weight="400" fill="#405b70">Read webcam frames, draw detection boxes and refresh</text>
+<text x="907" y="261" font-size="20" font-weight="400" fill="#405b70">the live dashboard.</text>
+<rect x="50" y="292" width="1500" height="84" rx="16" fill="white" stroke="#cbdbe4"/>
+<rect x="73" y="317" width="44" height="34" rx="9" fill="#007568" stroke="none"/>
+<text x="83" y="341" font-size="20" font-weight="700" fill="white">02</text>
+<text x="133" y="342" font-size="23" font-weight="700" fill="#102b40">Face analysis</text>
+<text x="425" y="327" font-size="23" font-weight="700" fill="#007568">MediaPipe and NumPy</text>
+<text x="425" y="356" font-size="18" font-weight="400" fill="#405b70">mediapipe 1.3.0   /   numpy 2.5.5</text>
+<text x="907" y="327" font-size="20" font-weight="400" fill="#405b70">Measure eyelid opening from facial landmarks. Estimate</text>
+<text x="907" y="355" font-size="20" font-weight="400" fill="#405b70">head orientation with OpenCV’s solvePnP.</text>
+<rect x="50" y="386" width="1500" height="84" rx="16" fill="white" stroke="#cbdbe4"/>
+<rect x="73" y="411" width="44" height="34" rx="9" fill="#007568" stroke="none"/>
+<text x="83" y="435" font-size="20" font-weight="700" fill="white">03</text>
+<text x="133" y="436" font-size="23" font-weight="700" fill="#102b40">Phone detection</text>
+<text x="425" y="421" font-size="23" font-weight="700" fill="#007568">Ultralytics YOLOv8n</text>
+<text x="425" y="450" font-size="18" font-weight="400" fill="#405b70">ultralytics 8.4.233   /   yolov8n.pt</text>
+<text x="907" y="421" font-size="20" font-weight="400" fill="#405b70">Detect phones on alternate frames and track repeated</text>
+<text x="907" y="449" font-size="20" font-weight="400" fill="#405b70">matches to confirm a candidate.</text>
+<rect x="50" y="480" width="1500" height="84" rx="16" fill="white" stroke="#cbdbe4"/>
+<rect x="73" y="505" width="44" height="34" rx="9" fill="#245eaa" stroke="none"/>
+<text x="83" y="529" font-size="20" font-weight="700" fill="white">04</text>
+<text x="133" y="530" font-size="23" font-weight="700" fill="#102b40">Risk assessment</text>
+<text x="425" y="515" font-size="23" font-weight="700" fill="#245eaa">Python rules and timers</text>
+<text x="425" y="544" font-size="18" font-weight="400" fill="#405b70">Attention score   /   SOS simulation</text>
+<text x="907" y="515" font-size="20" font-weight="400" fill="#405b70">Combine eye closure, head pose and phone use. Time</text>
+<text x="907" y="543" font-size="20" font-weight="400" fill="#405b70">critical episodes and handle recovery or cancellation.</text>
+<rect x="50" y="574" width="1500" height="84" rx="16" fill="white" stroke="#cbdbe4"/>
+<rect x="73" y="599" width="44" height="34" rx="9" fill="#245eaa" stroke="none"/>
+<text x="83" y="623" font-size="20" font-weight="700" fill="white">05</text>
+<text x="133" y="624" font-size="23" font-weight="700" fill="#102b40">Driver feedback</text>
+<text x="425" y="609" font-size="23" font-weight="700" fill="#245eaa">Windows audio and virtual ESP32</text>
+<text x="425" y="638" font-size="18" font-weight="400" fill="#405b70">winsound   /   WAV files   /   OpenCV</text>
+<text x="907" y="609" font-size="20" font-weight="400" fill="#405b70">Play recorded voice prompts. Display simulated LEDs</text>
+<text x="907" y="637" font-size="20" font-weight="400" fill="#405b70">and buzzer status below the camera feed.</text>
+<rect x="50" y="668" width="1500" height="84" rx="16" fill="white" stroke="#cbdbe4"/>
+<rect x="73" y="693" width="44" height="34" rx="9" fill="#a84819" stroke="none"/>
+<text x="83" y="717" font-size="20" font-weight="700" fill="white">06</text>
+<text x="133" y="718" font-size="23" font-weight="700" fill="#102b40">History and reports</text>
+<text x="425" y="703" font-size="23" font-weight="700" fill="#a84819">SQLite and browser technologies</text>
+<text x="425" y="732" font-size="18" font-weight="400" fill="#405b70">sqlite3   /   HTML   /   CSS   /   JavaScript</text>
+<text x="907" y="703" font-size="20" font-weight="400" fill="#405b70">Store alert events locally and generate a filterable</text>
+<text x="907" y="731" font-size="20" font-weight="400" fill="#405b70">dashboard snapshot for offline review.</text>
+<rect x="50" y="780" width="1500" height="92" rx="16" fill="#102b40" stroke="none"/>
+<text x="76" y="818" font-size="17" font-weight="700" fill="#6ce0c8">DEVELOPMENT AND TESTING</text>
+<text x="76" y="850" font-size="21" font-weight="400" fill="white">VS Code, Git, Python venv and unittest</text>
+<text x="700" y="818" font-size="17" font-weight="700" fill="#6ce0c8">OUTSIDE THE DEFAULT SETUP</text>
+<text x="700" y="850" font-size="21" font-weight="400" fill="white">Gmail and Telegram are experimental. Physical ESP32 hardware is planned.</text>
+</g></svg>
+</button>
+<figcaption>Figure 2. Runtime components and the direct dependency versions in requirements.txt.</figcaption></figure>
+<h3>Live feedback and retrospective review</h3>
+<p>The OpenCV dashboard shows current readings and warning states. Windows plays prerecorded WAV prompts asynchronously, allowing the monitoring loop to continue while the driver hears a warning. A system tone provides a fallback when a prompt cannot play.</p>
+<p>A separate SQLite event log supports offline review. The analytics command generates an HTML snapshot with filters for date, alert type and outcome. A later monitoring session changes the database. Regenerating the report brings those events into the snapshot.</p>
+<h3>Data handling</h3>
+<p>The report uses event records such as onset time, score, risk, duration and outcome. The project excludes the local database, generated report and contact label from Git. A shared HTML report still contains the events embedded when it was generated.</p>
+<p class="note">Implementation sources: requirements.txt, ai_engine/driver_alert.py, event_log.py and analytics.html.</p>
+</section><section id="s3"><h2>3   Detection methodology</h2>
+<figure><button class="diagram" aria-label="Enlarge Detection diagram"><svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="monitoring-workflow-title monitoring-workflow-desc">
+<title id="monitoring-workflow-title">IntelliDrive AI monitoring workflow</title>
+<desc id="monitoring-workflow-desc">The webcam loop checks each frame, analyzes face landmarks and samples phones. Both scored and unscored readings reach alert and simulated emergency checks. The dashboard and event log update until the user quits.</desc>
+<defs><marker id="monitoring-workflow-tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#507083"/></marker></defs>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#f2f6f8" stroke="none"/>
+<rect x="0" y="0" width="1600" height="132" rx="0" fill="#102b40" stroke="none"/>
+<text x="52" y="48" font-size="22" font-weight="700" fill="#6ce0c8">INTELLIDRIVE</text>
+<text x="50" y="103" font-size="46" font-weight="700" fill="white">AI monitoring workflow</text>
+<text x="1220" y="80" font-size="22" font-weight="400" fill="#d6e8f2">Live loop   /   Local simulation</text>
+<rect x="50" y="183" width="262" height="164" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="70" y="220" font-size="24" font-weight="700" fill="#007568">Start monitoring</text>
+<text x="70" y="254" font-size="20" font-weight="400" fill="#405b70">Load models, open</text>
+<text x="70" y="282" font-size="20" font-weight="400" fill="#405b70">the webcam and start</text>
+<text x="70" y="310" font-size="20" font-weight="400" fill="#405b70">the event log.</text>
+<path d="M525 179l140 86l-140 86l-140 -86Z" fill="#e3edf9" stroke="#8aaed2" stroke-width="2"/>
+<text x="525" y="259.5" font-size="21" font-weight="700" fill="#102b40" text-anchor="middle">Frame</text>
+<text x="525" y="286.5" font-size="21" font-weight="700" fill="#102b40" text-anchor="middle">available?</text>
+<rect x="741" y="183" width="372" height="164" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="761" y="220" font-size="24" font-weight="700" fill="#007568">Analyze the face</text>
+<text x="761" y="254" font-size="20" font-weight="400" fill="#405b70">Use MediaPipe landmarks for</text>
+<text x="761" y="282" font-size="20" font-weight="400" fill="#405b70">head pose and eye closure.</text>
+<text x="761" y="310" font-size="20" font-weight="400" fill="#405b70">Flag missing face readings.</text>
+<rect x="1180" y="183" width="370" height="164" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="1200" y="220" font-size="24" font-weight="700" fill="#007568">Track phones</text>
+<text x="1200" y="254" font-size="20" font-weight="400" fill="#405b70">Run YOLO every other frame.</text>
+<text x="1200" y="282" font-size="20" font-weight="400" fill="#405b70">Reuse the latest phone result</text>
+<text x="1200" y="310" font-size="20" font-weight="400" fill="#405b70">between samples.</text>
+<path d="M312 265H381" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<path d="M665 265H737" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<text x="683" y="250" font-size="17" font-weight="700" fill="#007568">YES</text>
+<path d="M1113 265H1176" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<path d="M525 351V400H707V317H586" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<text x="540" y="383" font-size="17" font-weight="700" fill="#a84819">NO</text>
+<text x="730" y="407" font-size="19" font-weight="600" fill="#a84819">Interrupt active events and retry capture.</text>
+<path d="M1365 347V451" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<path d="M1365 455l185 110l-185 110l-185 -110Z" fill="#e3edf9" stroke="#8aaed2" stroke-width="2"/>
+<text x="1365" y="546" font-size="21" font-weight="700" fill="#102b40" text-anchor="middle">Eyes reliable</text>
+<text x="1365" y="573" font-size="21" font-weight="700" fill="#102b40" text-anchor="middle">and head pose</text>
+<text x="1365" y="600" font-size="21" font-weight="700" fill="#102b40" text-anchor="middle">calibrated?</text>
+<rect x="805" y="439" width="306" height="113" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="825" y="476" font-size="24" font-weight="700" fill="#245eaa">Calculate score</text>
+<text x="825" y="510" font-size="20" font-weight="400" fill="#405b70">Combine eye, head and</text>
+<text x="825" y="538" font-size="20" font-weight="400" fill="#405b70">available phone signals.</text>
+<rect x="805" y="578" width="306" height="113" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="825" y="615" font-size="24" font-weight="700" fill="#245eaa">Skip scoring</text>
+<text x="825" y="649" font-size="20" font-weight="400" fill="#405b70">Mark the score unavailable.</text>
+<text x="825" y="677" font-size="20" font-weight="400" fill="#405b70">Keep valid observations.</text>
+<path d="M1297 495H1115" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<text x="1145" y="482" font-size="17" font-weight="700" fill="#007568">YES</text>
+<path d="M1297 635H1115" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<text x="1145" y="622" font-size="17" font-weight="700" fill="#a84819">NO</text>
+<path d="M805 495H766V565H728" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<path d="M805 635H766V565H728" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<rect x="417" y="460" width="307" height="210" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="437" y="497" font-size="24" font-weight="700" fill="#a84819">Check alerts and SOS</text>
+<text x="437" y="531" font-size="20" font-weight="400" fill="#405b70">Prioritize timed warnings.</text>
+<text x="437" y="559" font-size="20" font-weight="400" fill="#405b70">Closed eyes or critical risk</text>
+<text x="437" y="587" font-size="20" font-weight="400" fill="#405b70">can start the SOS timer.</text>
+<text x="437" y="615" font-size="20" font-weight="400" fill="#405b70">Eye closure alone works</text>
+<text x="437" y="643" font-size="20" font-weight="400" fill="#405b70">without a score.</text>
+<rect x="50" y="460" width="272" height="210" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="70" y="497" font-size="24" font-weight="700" fill="#a84819">Update outputs</text>
+<text x="70" y="531" font-size="20" font-weight="400" fill="#405b70">Play voice prompts,</text>
+<text x="70" y="559" font-size="20" font-weight="400" fill="#405b70">log alert transitions</text>
+<text x="70" y="587" font-size="20" font-weight="400" fill="#405b70">and refresh the live</text>
+<text x="70" y="615" font-size="20" font-weight="400" fill="#405b70">dashboard and virtual</text>
+<text x="70" y="643" font-size="20" font-weight="400" fill="#405b70">ESP32 indicators.</text>
+<path d="M417 565H326" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<path d="M186 670V716" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<path d="M186 720l135 70l-135 70l-135 -70Z" fill="#e3edf9" stroke="#8aaed2" stroke-width="2"/>
+<text x="186" y="798" font-size="21" font-weight="700" fill="#102b40" text-anchor="middle">Q pressed?</text>
+<rect x="361" y="560" width="10" height="10" fill="#f2f6f8"/>
+<path d="M255 755V705H366V302H444" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<text x="253" y="695" font-size="17" font-weight="700" fill="#007568">NO</text>
+<path d="M321 790H413" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#monitoring-workflow-tip)"/>
+<text x="348" y="777" font-size="17" font-weight="700" fill="#007568">YES</text>
+<rect x="417" y="733" width="483" height="115" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="437" y="770" font-size="24" font-weight="700" fill="#102b40">End the session</text>
+<text x="437" y="804" font-size="20" font-weight="400" fill="#405b70">Close the event log and face model.</text>
+<text x="437" y="832" font-size="20" font-weight="400" fill="#405b70">Release the camera and close the window.</text>
+<rect x="935" y="733" width="615" height="115" rx="16" fill="#102b40" stroke="none"/>
+<text x="958" y="767" font-size="18" font-weight="700" fill="#6ce0c8">SIMULATED SOS</text>
+<text x="958" y="802" font-size="20" font-weight="400" fill="white">Countdown at 5 s. Simulated SOS at 10 s of continuous risk.</text>
+<text x="958" y="830" font-size="20" font-weight="400" fill="white">Press Space during the countdown to cancel.</text>
+</g></svg>
+</button>
+<figcaption>Figure 3. Each frame can produce warnings even if the combined score is unavailable.</figcaption></figure>
+<h3>Eye closure and head movement</h3>
+<p>The eye aspect ratio (EAR) measures eyelid separation relative to eye width. Separate thresholds for closing and reopening reduce rapid state changes near the boundary. Each eye has its own state, so a one-eye closure can appear on the display without counting as a two-eye blink.</p>
+<p>PERCLOS is the percentage of valid observed time that the eyes were closed in the last 30 seconds. The tracker excludes intervals longer than half a second. If the eyes were closed for six of 24 valid seconds, the result is 25%.</p>
+<p>OpenCV estimates yaw, pitch and roll from facial landmarks. Automatic calibration establishes a neutral reference. Looking down describes head orientation. The system cannot establish where the eyes are focused from the head angle alone.</p>
+<h3>Phone confirmation</h3>
+<p>YOLO samples alternate frames. The tracker compares box overlap and center distance to associate candidates. A compact box or visible watch dial and straps can rule out a candidate. A tall handset can still qualify when fingers obscure part of it.</p>
+<p class="note">Implementation sources: ai_engine/ear_calculation.py, perclos.py, head_pose_monitor.py and phone_detection.py.</p>
+</section><section id="s4"><h2>4   Attention score and warning rules</h2>
+<p>The pipeline calculates a score when the eye state is reliable and the calibrated head pose is available. It begins at 100 and subtracts one penalty from each applicable category. The result is bounded between 0 and 100. The point values are prototype design choices.</p>
+<h3>Selected scoring rules</h3>
+<div class="scroll"><table>
+<tr><th>Signal</th><th>Condition</th><th>Points deducted</th></tr>
+<tr><td>Eyes</td><td>Prolonged closure takes priority over other eye penalties.</td><td>40</td></tr>
+<tr><td>Eyes</td><td>PERCLOS of at least 40% or, in the lower band, at least 25%.</td><td>30 or 20</td></tr>
+<tr><td>Head</td><td>A horizontal turn or vertical deviation alone.</td><td>20</td></tr>
+<tr><td>Head</td><td>Horizontal and vertical deviation together.</td><td>25</td></tr>
+<tr><td>Phone</td><td>The tracker confirms a phone.</td><td>25</td></tr>
+</table></div>
+<h3>Worked example</h3>
+<p>A downward head pose costs 20 points. A confirmed phone costs another 25. With no eye penalty, the score is 100 − 20 − 25 = 55. This falls in the high risk band. An unconfirmed candidate in the same scene would leave the score at 80, in the moderate band.</p>
+<p>The four bands are low (90–100), moderate (70–89), high (40–69) and critical (0–39). The score summarizes the current rule outputs. A score of 55 does not represent a 55% probability of an incident.</p>
+<h3>Why the warning and score can differ</h3>
+<p>The application checks direct observations as well as the combined score. Both eyes closed for one second can trigger a critical eye warning even if the 40-point deduction leaves the score at 60. The emergency timer can also use closed eyes before head calibration finishes.</p>
+<p>A confirmed phone condition must persist for one second to trigger its warning. Looking away or losing the face must persist for two seconds. The highest-priority warning receives the banner, while the event log can record overlapping conditions.</p>
+<p class="note">Implementation sources: ai_engine/attention_score.py and DriverAlerts.update in ai_engine/driver_alert.py.</p>
+</section><section id="s5"><h2>5   Emergency response simulation</h2>
+<figure><button class="diagram" aria-label="Enlarge SOS simulation diagram"><svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900"><title>IntelliDrive emergency SOS decision flow</title><defs><marker id="emergency-sos-tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#507083"/></marker></defs><g font-family="Segoe UI, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#f2f6f8" stroke="none"/>
+<rect x="0" y="0" width="1600" height="132" rx="0" fill="#102b40" stroke="none"/>
+<text x="52" y="48" font-size="22" font-weight="700" fill="#6ce0c8">INTELLIDRIVE</text>
+<text x="50" y="103" font-size="46" font-weight="700" fill="white">Emergency SOS decision flow</text>
+<text x="1170" y="80" font-size="23" font-weight="400" fill="#d6e8f2">Per frame   /   Local simulation</text>
+<text x="50" y="190" font-size="19" font-weight="700" fill="#007568">01    CHECK TRACKING</text>
+<path d="M206 214l150 94 -150 94 -150 -94Z" fill="#e3edf9" stroke="#8aaed2" stroke-width="2"/>
+<text x="206" y="288" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">Valid eye state</text>
+<text x="206" y="315" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">and gap at most</text>
+<text x="206" y="342" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">0.75 s?</text>
+<path d="M356 308h76" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#emergency-sos-tip)"/>
+<text x="391" y="294" font-size="17" font-weight="700" fill="#007568" text-anchor="middle">YES</text>
+<path d="M206 402V464" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#emergency-sos-tip)"/>
+<text x="219" y="441" font-size="17" font-weight="700" fill="#a84819">NO</text>
+<rect x="50" y="468" width="312" height="248" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="70" y="509" font-size="23" font-weight="700" fill="#102b40">Pause or interrupt</text>
+<text x="70" y="548" font-size="19" font-weight="400" fill="#405b70">Brief uncertainty pauses</text>
+<text x="70" y="576" font-size="19" font-weight="400" fill="#405b70">the active timer. Missing</text>
+<text x="70" y="604" font-size="19" font-weight="400" fill="#405b70">time never counts.</text>
+<text x="70" y="632" font-size="19" font-weight="400" fill="#405b70"></text>
+<text x="70" y="660" font-size="19" font-weight="400" fill="#405b70">A gap over 0.75 s clears</text>
+<text x="70" y="688" font-size="19" font-weight="400" fill="#405b70">pending progress.</text>
+<text x="429" y="190" font-size="19" font-weight="700" fill="#007568">02    CHECK RISK</text>
+<path d="M585 214l150 94 -150 94 -150 -94Z" fill="#e3edf9" stroke="#8aaed2" stroke-width="2"/>
+<text x="585" y="288" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">Both eyes closed</text>
+<text x="585" y="315" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">or risk level</text>
+<text x="585" y="342" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">CRITICAL?</text>
+<path d="M735 308h76" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#emergency-sos-tip)"/>
+<text x="770" y="294" font-size="17" font-weight="700" fill="#007568" text-anchor="middle">YES</text>
+<path d="M585 402V464" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#emergency-sos-tip)"/>
+<text x="598" y="441" font-size="17" font-weight="700" fill="#a84819">NO</text>
+<rect x="429" y="468" width="312" height="248" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="449" y="509" font-size="23" font-weight="700" fill="#102b40">Check recovery</text>
+<text x="449" y="548" font-size="19" font-weight="400" fill="#405b70">Discard episodes under 1 s.</text>
+<text x="449" y="576" font-size="19" font-weight="400" fill="#405b70">Otherwise pause the timer.</text>
+<text x="449" y="604" font-size="19" font-weight="400" fill="#405b70"></text>
+<text x="449" y="632" font-size="19" font-weight="400" fill="#405b70">After 1 s of recovery, reset.</text>
+<text x="449" y="660" font-size="19" font-weight="400" fill="#405b70">If risk returns sooner,</text>
+<text x="449" y="688" font-size="19" font-weight="400" fill="#405b70">resume the remaining time.</text>
+<text x="808" y="190" font-size="19" font-weight="700" fill="#007568">03    CHECK EPISODE</text>
+<path d="M964 214l150 94 -150 94 -150 -94Z" fill="#e3edf9" stroke="#8aaed2" stroke-width="2"/>
+<text x="964" y="288" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">SOS already</text>
+<text x="964" y="315" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">simulated or</text>
+<text x="964" y="342" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">acknowledged?</text>
+<path d="M1114 308h62" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#emergency-sos-tip)"/>
+<text x="1149" y="294" font-size="17" font-weight="700" fill="#007568" text-anchor="middle">NO</text>
+<path d="M964 402V464" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#emergency-sos-tip)"/>
+<text x="977" y="441" font-size="17" font-weight="700" fill="#a84819">YES</text>
+<rect x="808" y="468" width="312" height="248" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="828" y="509" font-size="23" font-weight="700" fill="#102b40">Prevent repeats</text>
+<text x="828" y="548" font-size="19" font-weight="400" fill="#405b70">Keep the current outcome.</text>
+<text x="828" y="576" font-size="19" font-weight="400" fill="#405b70">Do not start another timer</text>
+<text x="828" y="604" font-size="19" font-weight="400" fill="#405b70">during the same episode.</text>
+<text x="828" y="632" font-size="19" font-weight="400" fill="#405b70"></text>
+<text x="828" y="660" font-size="19" font-weight="400" fill="#405b70">Tracking loss alone cannot</text>
+<text x="828" y="688" font-size="19" font-weight="400" fill="#405b70">rearm the simulation.</text>
+<text x="1180" y="190" font-size="19" font-weight="700" fill="#007568">04    COUNT QUALIFYING TIME</text>
+<rect x="1180" y="229" width="370" height="129" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="1200" y="268" font-size="23" font-weight="700" fill="#007568">0 s    Start timer</text>
+<text x="1200" y="304" font-size="19" font-weight="400" fill="#405b70">Count only critical readings.</text>
+<text x="1200" y="331" font-size="19" font-weight="400" fill="#405b70">Exclude pauses from elapsed time.</text>
+<path d="M1365 358V394" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#emergency-sos-tip)"/>
+<rect x="1180" y="398" width="370" height="145" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="1200" y="437" font-size="23" font-weight="700" fill="#245eaa">5 s    Begin countdown</text>
+<text x="1200" y="473" font-size="19" font-weight="400" fill="#405b70">Play the prompt and show time left.</text>
+<text x="1200" y="500" font-size="19" font-weight="400" fill="#405b70">Space cancels a pending SOS</text>
+<text x="1200" y="527" font-size="19" font-weight="400" fill="#405b70">without increasing the count.</text>
+<path d="M1365 543V582" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#emergency-sos-tip)"/>
+<text x="1384" y="569" font-size="17" font-weight="600" fill="#405b70">If still active</text>
+<rect x="1180" y="586" width="370" height="130" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="1200" y="625" font-size="23" font-weight="700" fill="#a84819">10 s    Simulate SOS</text>
+<text x="1200" y="661" font-size="19" font-weight="400" fill="#405b70">Add one to the session count.</text>
+<text x="1200" y="688" font-size="19" font-weight="400" fill="#405b70">Log the outcome and play audio.</text>
+<rect x="50" y="756" width="1500" height="104" rx="16" fill="#102b40" stroke="none"/>
+<text x="76" y="797" font-size="18" font-weight="700" fill="#6ce0c8">EYE CLOSURE</text>
+<text x="76" y="831" font-size="21" font-weight="400" fill="white">Both eyes closed can trigger SOS even without an attention score.</text>
+<text x="858" y="797" font-size="18" font-weight="700" fill="#6ce0c8">DEFAULT MODE</text>
+<text x="858" y="831" font-size="21" font-weight="400" fill="white">The simulation sends no messages and makes no calls.</text>
+</g></svg>
+</button>
+<figcaption>Figure 4. The countdown occupies the final five seconds of a ten-second qualifying episode.</figcaption></figure>
+<h3>Timing and cancellation</h3>
+<p>With valid tracking, either both eyes closed or a critical score can start the timer. If the condition persists, a spoken prompt announces the countdown after five seconds. Pressing Space during the countdown acknowledges the episode and prevents it from increasing the SOS count.</p>
+<p>For an established episode, a brief recovery pauses timing. One second of sustained recovery clears the episode. Uncertain tracking can pause the timer for up to 0.75 seconds. A longer gap interrupts pending progress. Loss of tracking cannot by itself establish recovery.</p>
+<h3>Why a high PERCLOS value can coexist with zero SOS events</h3>
+<p>Three separate four-second closures in 30 valid seconds produce 40% PERCLOS. If several seconds of open eyes separate the closures, none reaches the countdown threshold. The session SOS count remains zero even though the rolling percentage is high.</p>
+<p>A completed simulation increments the session count once. The saved total can include earlier sessions. Neither count confirms that an external message was delivered.</p>
+<p class="note">Implementation sources: ai_engine/emergency.py and tests/test_emergency.py.</p>
+</section><section id="s6"><h2>6   Virtual ESP32 and hardware scope</h2>
+<p>The virtual ESP32 translates current monitoring conditions into indicator states. A strip below the webcam image displays the LEDs and buzzer status. The buzzer is visual. The laptop speakers play the voice prompts separately.</p>
+<figure><button class="diagram" aria-label="Enlarge Virtual ESP32 diagram"><svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="esp32-integration-title esp32-integration-desc">
+<title id="esp32-integration-title">IntelliDrive ESP32 integration</title>
+<desc id="esp32-integration-desc">The Python monitoring loop drives virtual lights and a buzzer status on the dashboard. A proposed USB serial connection would send the same output state to ESP32 firmware controlling three LEDs and a buzzer.</desc>
+<defs><marker id="esp32-integration-tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#507083"/></marker></defs>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#f2f6f8" stroke="none"/>
+<rect x="0" y="0" width="1600" height="132" rx="0" fill="#102b40" stroke="none"/>
+<text x="52" y="48" font-size="22" font-weight="700" fill="#6ce0c8">INTELLIDRIVE</text>
+<text x="50" y="103" font-size="46" font-weight="700" fill="white">ESP32 integration</text>
+<text x="1080" y="80" font-size="23" font-weight="400" fill="#d6e8f2">Virtual indicators and proposed hardware</text>
+<text x="50" y="186" font-size="20" font-weight="700" fill="#007568">01    WORKING SIMULATION</text>
+<text x="50" y="504" font-size="20" font-weight="700" fill="#a84819">02    PROPOSED HARDWARE</text>
+<rect x="50" y="210" width="372" height="230" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="74" y="253" font-size="26" font-weight="700" fill="#102b40">Monitoring pipeline</text>
+<text x="74" y="293" font-size="20" font-weight="400" fill="#405b70">Python reads the current alert,</text>
+<text x="74" y="323" font-size="20" font-weight="400" fill="#405b70">attention risk, phone status</text>
+<text x="74" y="353" font-size="20" font-weight="400" fill="#405b70">and SOS timer on each frame.</text>
+<text x="74" y="383" font-size="20" font-weight="400" fill="#405b70"></text>
+<text x="74" y="413" font-size="20" font-weight="400" fill="#405b70">Voice prompts play separately.</text>
+<rect x="502" y="210" width="404" height="230" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="526" y="253" font-size="26" font-weight="700" fill="#102b40">Virtual ESP32</text>
+<text x="526" y="293" font-size="20" font-weight="400" fill="#405b70">simulate() selects a mode and</text>
+<text x="526" y="323" font-size="20" font-weight="400" fill="#405b70">four on/off values for the display.</text>
+<rect x="526" y="370" width="356" height="47" rx="8" fill="#e3edf9" stroke="none"/>
+<text x="542" y="400" font-size="19" font-weight="600" fill="#245eaa">Green   /   Yellow   /   Red   /   Buzzer</text>
+<path d="M422 325H498" fill="none" stroke="#507083" stroke-width="2.6"  marker-end="url(#esp32-integration-tip)"/>
+<path d="M906 325H982" fill="none" stroke="#507083" stroke-width="2.6"  marker-end="url(#esp32-integration-tip)"/>
+<rect x="986" y="210" width="564" height="230" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="1010" y="253" font-size="26" font-weight="700" fill="#102b40">Live dashboard</text>
+<text x="1010" y="293" font-size="20" font-weight="400" fill="#405b70"></text>
+<circle cx="1021" cy="287" r="9" fill="#008469"/>
+<text x="1066" y="293" font-size="19" font-weight="400" fill="#405b70">Normal</text>
+<text x="1378" y="293" font-size="18" font-weight="600" fill="#102b40">Buzzer off</text>
+<circle cx="1021" cy="325" r="9" fill="#de9e13"/>
+<text x="1066" y="331" font-size="19" font-weight="400" fill="#405b70">Caution, warning or tracking loss</text>
+<text x="1378" y="331" font-size="18" font-weight="600" fill="#102b40">Buzzer off</text>
+<circle cx="1021" cy="363" r="9" fill="#c63c3b"/>
+<text x="1066" y="369" font-size="19" font-weight="400" fill="#405b70">Critical alert or countdown</text>
+<text x="1378" y="369" font-size="18" font-weight="600" fill="#102b40">Buzzer on</text>
+<circle cx="1021" cy="401" r="9" fill="#de9e13"/>
+<circle cx="1044" cy="401" r="9" fill="#c63c3b"/>
+<text x="1066" y="407" font-size="19" font-weight="400" fill="#405b70">Simulated SOS</text>
+<text x="1378" y="407" font-size="18" font-weight="600" fill="#102b40">Flash + buzzer</text>
+<path d="M704 440V483H375V526" fill="none" stroke="#507083" stroke-width="2.6" stroke-dasharray="8 6" marker-end="url(#esp32-integration-tip)"/>
+<text x="730" y="490" font-size="19" font-weight="600" fill="#a84819">Future connection using the same output state</text>
+<rect x="50" y="530" width="372" height="190" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="74" y="573" font-size="26" font-weight="700" fill="#102b40">Laptop serial adapter</text>
+<text x="74" y="613" font-size="20" font-weight="400" fill="#405b70">Call serial_frame() to encode</text>
+<text x="74" y="643" font-size="20" font-weight="400" fill="#405b70">one JSON record per line.</text>
+<text x="74" y="673" font-size="20" font-weight="400" fill="#405b70">Send it over USB serial.</text>
+<rect x="502" y="530" width="404" height="190" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="526" y="573" font-size="26" font-weight="700" fill="#102b40">ESP32 firmware</text>
+<text x="526" y="613" font-size="20" font-weight="400" fill="#405b70">Read and validate each record.</text>
+<text x="526" y="643" font-size="20" font-weight="400" fill="#405b70">Map output flags to GPIO pins.</text>
+<text x="526" y="673" font-size="20" font-weight="400" fill="#405b70">Handle loss of the serial link.</text>
+<rect x="986" y="530" width="564" height="190" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="1010" y="573" font-size="26" font-weight="700" fill="#102b40">Physical indicators</text>
+<text x="1010" y="613" font-size="20" font-weight="400" fill="#405b70">Three GPIO outputs drive separate LEDs, each</text>
+<text x="1010" y="643" font-size="20" font-weight="400" fill="#405b70">with a current-limiting resistor. A fourth output</text>
+<text x="1010" y="673" font-size="20" font-weight="400" fill="#405b70">controls the buzzer through a driver circuit.</text>
+<path d="M422 625H498" fill="none" stroke="#507083" stroke-width="2.6" stroke-dasharray="8 6" marker-end="url(#esp32-integration-tip)"/>
+<path d="M906 625H982" fill="none" stroke="#507083" stroke-width="2.6" stroke-dasharray="8 6" marker-end="url(#esp32-integration-tip)"/>
+<rect x="50" y="755" width="1500" height="106" rx="16" fill="#102b40" stroke="none"/>
+<text x="76" y="795" font-size="18" font-weight="700" fill="#6ce0c8">EXAMPLE OUTPUT    /    ENCODER AVAILABLE, SERIAL TRANSMISSION NOT IMPLEMENTED</text>
+<text x="76" y="836" font-family="Consolas, monospace" font-size="22" fill="white">{"mode": "DROWSINESS", "green": false, "yellow": false, "red": true, "buzzer": true}</text></g></svg>
+</button>
+<figcaption>Figure 5. Solid arrows show the working simulation. Dashed arrows show proposed connections.</figcaption></figure>
+<h3>Indicator behavior</h3>
+<p>Normal monitoring uses green. Warnings and tracking loss use yellow. A critical warning or active countdown turns on red and the buzzer indicator. A completed SOS flashes red and yellow together. A saved count from a previous session cannot trigger flashing.</p>
+<h3>Proposed physical integration</h3>
+<p>The existing encoder can express the mode and four output flags as a line of JSON. A future laptop adapter could transmit those records to an ESP32 over USB. The board would need firmware to validate the records and decide how to handle a lost connection.</p>
+<p>The project has yet to select a board, validate electrical connections or test physical outputs. A bench test should compare the displayed and physical states during normal operation, cancellation, recovery and cable disconnection.</p>
+<p class="note">Implementation sources: ai_engine/virtual_esp32.py and tests/test_virtual_esp32.py.</p>
+</section><section id="s7"><h2>7   Results, limitations and future work</h2>
+<p>All 71 tests passed in the project environment using python -m unittest discover -s tests. The suite checks software behavior with controlled inputs. Mock services stand in for external message delivery.</p>
+<div class="scroll"><table>
+<tr><th>Test group</th><th>Tests</th><th>Checks</th></tr>
+<tr><td>Monitoring and calibration</td><td>26</td><td>Eye states, head calibration, phone tracking and dashboard layout</td></tr>
+<tr><td>Warnings and SOS</td><td>23</td><td>Voice selection, timing, cancellation, tracking gaps and recovery</td></tr>
+<tr><td>History and virtual board</td><td>6</td><td>Event records, indicator transitions and serial formatting</td></tr>
+<tr><td>Notifications and adapters</td><td>16</td><td>Preview behavior and simulated Gmail and Telegram interactions</td></tr>
+</table></div>
+<h3>Stationary demonstration results</h3>
+<p>Manual testing showed that the application could display an eye warning, complete an SOS simulation and retain its count. One analytics snapshot contained six events, five recovered and one interrupted. The five scored alerts averaged 54 at onset. Overlapping alerts count separately, so this average cannot describe an entire driving session.</p>
+<p>In another observation, the dashboard marked a phone beside the face as a 54.9% candidate with zero confirmed phones. The tracker now permits three qualifying tall-box matches across five samples within half a second. Tests cover both sides of the frame. A single screenshot cannot establish the cause of a missed confirmation.</p>
+<h3>Limitations and next evaluation</h3>
+<p>The demonstrations provide no labeled benchmark for false alarms or missed events. A follow-up study should use consented, labeled stationary recordings across different users, glasses, lighting and camera positions. Include watches and empty hands as negative examples. Measure missed events, false alarms per hour and time to warning on recordings held out from tuning.</p>
+<h3>Conclusion</h3>
+<p>IntelliDrive demonstrates local monitoring, audible warnings and a reviewable SOS simulation on one laptop. The next step is to measure detection reliability before extending the prototype to physical indicators or external notifications.</p>
+<p class="note">Evidence: tests/ at commit 48414b4, the local regression run and project demonstration screenshots.</p>
+</section></main>
+<dialog aria-label="Enlarged diagram"><button>Close</button><div></div></dialog>
+<script>
+const modal=document.querySelector('dialog'),holder=modal.querySelector('div');
+let source;
+document.querySelectorAll('.diagram').forEach(b=>b.onclick=()=>{source=b;holder.append(b.querySelector('svg'));modal.showModal();holder.scrollLeft=0});
+modal.querySelector('button').onclick=()=>modal.close();
+modal.onclose=()=>source.append(holder.querySelector('svg'));
+</script></html>

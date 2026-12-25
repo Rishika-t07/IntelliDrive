@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">IntelliDrive AI monitoring workflow</title>
+<desc id="desc">The webcam loop checks each frame, analyzes face landmarks and samples phones. Both scored and unscored readings reach alert and simulated emergency checks. The dashboard and event log update until the user quits.</desc>
+<defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#507083"/></marker></defs>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#f2f6f8" stroke="none"/>
+<rect x="0" y="0" width="1600" height="132" rx="0" fill="#102b40" stroke="none"/>
+<text x="52" y="48" font-size="22" font-weight="700" fill="#6ce0c8">INTELLIDRIVE</text>
+<text x="50" y="103" font-size="46" font-weight="700" fill="white">AI monitoring workflow</text>
+<text x="1220" y="80" font-size="22" font-weight="400" fill="#d6e8f2">Live loop   /   Local simulation</text>
+<rect x="50" y="183" width="262" height="164" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="70" y="220" font-size="24" font-weight="700" fill="#007568">Start monitoring</text>
+<text x="70" y="254" font-size="20" font-weight="400" fill="#405b70">Load models, open</text>
+<text x="70" y="282" font-size="20" font-weight="400" fill="#405b70">the webcam and start</text>
+<text x="70" y="310" font-size="20" font-weight="400" fill="#405b70">the event log.</text>
+<path d="M525 179l140 86l-140 86l-140 -86Z" fill="#e3edf9" stroke="#8aaed2" stroke-width="2"/>
+<text x="525" y="259.5" font-size="21" font-weight="700" fill="#102b40" text-anchor="middle">Frame</text>
+<text x="525" y="286.5" font-size="21" font-weight="700" fill="#102b40" text-anchor="middle">available?</text>
+<rect x="741" y="183" width="372" height="164" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="761" y="220" font-size="24" font-weight="700" fill="#007568">Analyze the face</text>
+<text x="761" y="254" font-size="20" font-weight="400" fill="#405b70">Use MediaPipe landmarks for</text>
+<text x="761" y="282" font-size="20" font-weight="400" fill="#405b70">head pose and eye closure.</text>
+<text x="761" y="310" font-size="20" font-weight="400" fill="#405b70">Flag missing face readings.</text>
+<rect x="1180" y="183" width="370" height="164" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="1200" y="220" font-size="24" font-weight="700" fill="#007568">Track phones</text>
+<text x="1200" y="254" font-size="20" font-weight="400" fill="#405b70">Run YOLO every other frame.</text>
+<text x="1200" y="282" font-size="20" font-weight="400" fill="#405b70">Reuse the latest phone result</text>
+<text x="1200" y="310" font-size="20" font-weight="400" fill="#405b70">between samples.</text>
+<path d="M312 265H381" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<path d="M665 265H737" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<text x="683" y="250" font-size="17" font-weight="700" fill="#007568">YES</text>
+<path d="M1113 265H1176" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<path d="M525 351V400H707V317H586" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<text x="540" y="383" font-size="17" font-weight="700" fill="#a84819">NO</text>
+<text x="730" y="407" font-size="19" font-weight="600" fill="#a84819">Interrupt active events and retry capture.</text>
+<path d="M1365 347V451" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<path d="M1365 455l185 110l-185 110l-185 -110Z" fill="#e3edf9" stroke="#8aaed2" stroke-width="2"/>
+<text x="1365" y="546" font-size="21" font-weight="700" fill="#102b40" text-anchor="middle">Eyes reliable</text>
+<text x="1365" y="573" font-size="21" font-weight="700" fill="#102b40" text-anchor="middle">and head pose</text>
+<text x="1365" y="600" font-size="21" font-weight="700" fill="#102b40" text-anchor="middle">calibrated?</text>
+<rect x="805" y="439" width="306" height="113" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="825" y="476" font-size="24" font-weight="700" fill="#245eaa">Calculate score</text>
+<text x="825" y="510" font-size="20" font-weight="400" fill="#405b70">Combine eye, head and</text>
+<text x="825" y="538" font-size="20" font-weight="400" fill="#405b70">available phone signals.</text>
+<rect x="805" y="578" width="306" height="113" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="825" y="615" font-size="24" font-weight="700" fill="#245eaa">Skip scoring</text>
+<text x="825" y="649" font-size="20" font-weight="400" fill="#405b70">Mark the score unavailable.</text>
+<text x="825" y="677" font-size="20" font-weight="400" fill="#405b70">Keep valid observations.</text>
+<path d="M1297 495H1115" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<text x="1145" y="482" font-size="17" font-weight="700" fill="#007568">YES</text>
+<path d="M1297 635H1115" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<text x="1145" y="622" font-size="17" font-weight="700" fill="#a84819">NO</text>
+<path d="M805 495H766V565H728" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<path d="M805 635H766V565H728" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<rect x="417" y="460" width="307" height="210" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="437" y="497" font-size="24" font-weight="700" fill="#a84819">Check alerts and SOS</text>
+<text x="437" y="531" font-size="20" font-weight="400" fill="#405b70">Prioritize timed warnings.</text>
+<text x="437" y="559" font-size="20" font-weight="400" fill="#405b70">Closed eyes or critical risk</text>
+<text x="437" y="587" font-size="20" font-weight="400" fill="#405b70">can start the SOS timer.</text>
+<text x="437" y="615" font-size="20" font-weight="400" fill="#405b70">Eye closure alone works</text>
+<text x="437" y="643" font-size="20" font-weight="400" fill="#405b70">without a score.</text>
+<rect x="50" y="460" width="272" height="210" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="70" y="497" font-size="24" font-weight="700" fill="#a84819">Update outputs</text>
+<text x="70" y="531" font-size="20" font-weight="400" fill="#405b70">Play voice prompts,</text>
+<text x="70" y="559" font-size="20" font-weight="400" fill="#405b70">log alert transitions</text>
+<text x="70" y="587" font-size="20" font-weight="400" fill="#405b70">and refresh the live</text>
+<text x="70" y="615" font-size="20" font-weight="400" fill="#405b70">dashboard and virtual</text>
+<text x="70" y="643" font-size="20" font-weight="400" fill="#405b70">ESP32 indicators.</text>
+<path d="M417 565H326" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<path d="M186 670V716" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<path d="M186 720l135 70l-135 70l-135 -70Z" fill="#e3edf9" stroke="#8aaed2" stroke-width="2"/>
+<text x="186" y="798" font-size="21" font-weight="700" fill="#102b40" text-anchor="middle">Q pressed?</text>
+<rect x="361" y="560" width="10" height="10" fill="#f2f6f8"/>
+<path d="M255 755V705H366V302H444" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<text x="253" y="695" font-size="17" font-weight="700" fill="#007568">NO</text>
+<path d="M321 790H413" fill="none" stroke="#507083" stroke-width="2.6" stroke-linejoin="round" marker-end="url(#tip)"/>
+<text x="348" y="777" font-size="17" font-weight="700" fill="#007568">YES</text>
+<rect x="417" y="733" width="483" height="115" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="437" y="770" font-size="24" font-weight="700" fill="#102b40">End the session</text>
+<text x="437" y="804" font-size="20" font-weight="400" fill="#405b70">Close the event log and face model.</text>
+<text x="437" y="832" font-size="20" font-weight="400" fill="#405b70">Release the camera and close the window.</text>
+<rect x="935" y="733" width="615" height="115" rx="16" fill="#102b40" stroke="none"/>
+<text x="958" y="767" font-size="18" font-weight="700" fill="#6ce0c8">SIMULATED SOS</text>
+<text x="958" y="802" font-size="20" font-weight="400" fill="white">Countdown at 5 s. Simulated SOS at 10 s of continuous risk.</text>
+<text x="958" y="830" font-size="20" font-weight="400" fill="white">Press Space during the countdown to cancel.</text>
+</g></svg>

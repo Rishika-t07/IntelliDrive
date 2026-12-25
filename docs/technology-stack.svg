@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">IntelliDrive technology stack</title>
+<desc id="desc">Python coordinates OpenCV, MediaPipe and YOLOv8n. Local rules trigger voice alerts and virtual indicators. SQLite stores alert events for an offline HTML report.</desc>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#f2f6f8" stroke="none"/>
+<rect x="0" y="0" width="1600" height="132" rx="0" fill="#102b40" stroke="none"/>
+<text x="52" y="48" font-size="22" font-weight="700" fill="#6ce0c8">INTELLIDRIVE</text>
+<text x="50" y="103" font-size="46" font-weight="700" fill="white">Technology stack</text>
+<text x="1170" y="80" font-size="22" font-weight="400" fill="#d6e8f2">Windows prototype   /   Local mode</text>
+<text x="76" y="181" font-size="18" font-weight="700" fill="#405b70">FUNCTION</text>
+<text x="425" y="181" font-size="18" font-weight="700" fill="#405b70">TECHNOLOGY</text>
+<text x="907" y="181" font-size="18" font-weight="700" fill="#405b70">ROLE IN INTELLIDRIVE</text>
+<rect x="50" y="198" width="1500" height="84" rx="16" fill="white" stroke="#cbdbe4"/>
+<rect x="73" y="223" width="44" height="34" rx="9" fill="#007568" stroke="none"/>
+<text x="83" y="247" font-size="20" font-weight="700" fill="white">01</text>
+<text x="133" y="248" font-size="23" font-weight="700" fill="#102b40">Capture and display</text>
+<text x="425" y="233" font-size="23" font-weight="700" fill="#007568">Python 3.13 and OpenCV</text>
+<text x="425" y="262" font-size="18" font-weight="400" fill="#405b70">opencv-python 5.1.0.95</text>
+<text x="907" y="233" font-size="20" font-weight="400" fill="#405b70">Read webcam frames, draw detection boxes and refresh</text>
+<text x="907" y="261" font-size="20" font-weight="400" fill="#405b70">the live dashboard.</text>
+<rect x="50" y="292" width="1500" height="84" rx="16" fill="white" stroke="#cbdbe4"/>
+<rect x="73" y="317" width="44" height="34" rx="9" fill="#007568" stroke="none"/>
+<text x="83" y="341" font-size="20" font-weight="700" fill="white">02</text>
+<text x="133" y="342" font-size="23" font-weight="700" fill="#102b40">Face analysis</text>
+<text x="425" y="327" font-size="23" font-weight="700" fill="#007568">MediaPipe and NumPy</text>
+<text x="425" y="356" font-size="18" font-weight="400" fill="#405b70">mediapipe 1.3.0   /   numpy 2.5.5</text>
+<text x="907" y="327" font-size="20" font-weight="400" fill="#405b70">Measure eyelid opening from facial landmarks. Estimate</text>
+<text x="907" y="355" font-size="20" font-weight="400" fill="#405b70">head orientation with OpenCV’s solvePnP.</text>
+<rect x="50" y="386" width="1500" height="84" rx="16" fill="white" stroke="#cbdbe4"/>
+<rect x="73" y="411" width="44" height="34" rx="9" fill="#007568" stroke="none"/>
+<text x="83" y="435" font-size="20" font-weight="700" fill="white">03</text>
+<text x="133" y="436" font-size="23" font-weight="700" fill="#102b40">Phone detection</text>
+<text x="425" y="421" font-size="23" font-weight="700" fill="#007568">Ultralytics YOLOv8n</text>
+<text x="425" y="450" font-size="18" font-weight="400" fill="#405b70">ultralytics 8.4.233   /   yolov8n.pt</text>
+<text x="907" y="421" font-size="20" font-weight="400" fill="#405b70">Detect phones on alternate frames and track repeated</text>
+<text x="907" y="449" font-size="20" font-weight="400" fill="#405b70">matches to confirm a candidate.</text>
+<rect x="50" y="480" width="1500" height="84" rx="16" fill="white" stroke="#cbdbe4"/>
+<rect x="73" y="505" width="44" height="34" rx="9" fill="#245eaa" stroke="none"/>
+<text x="83" y="529" font-size="20" font-weight="700" fill="white">04</text>
+<text x="133" y="530" font-size="23" font-weight="700" fill="#102b40">Risk assessment</text>
+<text x="425" y="515" font-size="23" font-weight="700" fill="#245eaa">Python rules and timers</text>
+<text x="425" y="544" font-size="18" font-weight="400" fill="#405b70">Attention score   /   SOS simulation</text>
+<text x="907" y="515" font-size="20" font-weight="400" fill="#405b70">Combine eye closure, head pose and phone use. Time</text>
+<text x="907" y="543" font-size="20" font-weight="400" fill="#405b70">critical episodes and handle recovery or cancellation.</text>
+<rect x="50" y="574" width="1500" height="84" rx="16" fill="white" stroke="#cbdbe4"/>
+<rect x="73" y="599" width="44" height="34" rx="9" fill="#245eaa" stroke="none"/>
+<text x="83" y="623" font-size="20" font-weight="700" fill="white">05</text>
+<text x="133" y="624" font-size="23" font-weight="700" fill="#102b40">Driver feedback</text>
+<text x="425" y="609" font-size="23" font-weight="700" fill="#245eaa">Windows audio and virtual ESP32</text>
+<text x="425" y="638" font-size="18" font-weight="400" fill="#405b70">winsound   /   WAV files   /   OpenCV</text>
+<text x="907" y="609" font-size="20" font-weight="400" fill="#405b70">Play recorded voice prompts. Display simulated LEDs</text>
+<text x="907" y="637" font-size="20" font-weight="400" fill="#405b70">and buzzer status below the camera feed.</text>
+<rect x="50" y="668" width="1500" height="84" rx="16" fill="white" stroke="#cbdbe4"/>
+<rect x="73" y="693" width="44" height="34" rx="9" fill="#a84819" stroke="none"/>
+<text x="83" y="717" font-size="20" font-weight="700" fill="white">06</text>
+<text x="133" y="718" font-size="23" font-weight="700" fill="#102b40">History and reports</text>
+<text x="425" y="703" font-size="23" font-weight="700" fill="#a84819">SQLite and browser technologies</text>
+<text x="425" y="732" font-size="18" font-weight="400" fill="#405b70">sqlite3   /   HTML   /   CSS   /   JavaScript</text>
+<text x="907" y="703" font-size="20" font-weight="400" fill="#405b70">Store alert events locally and generate a filterable</text>
+<text x="907" y="731" font-size="20" font-weight="400" fill="#405b70">dashboard snapshot for offline review.</text>
+<rect x="50" y="780" width="1500" height="92" rx="16" fill="#102b40" stroke="none"/>
+<text x="76" y="818" font-size="17" font-weight="700" fill="#6ce0c8">DEVELOPMENT AND TESTING</text>
+<text x="76" y="850" font-size="21" font-weight="400" fill="white">VS Code, Git, Python venv and unittest</text>
+<text x="700" y="818" font-size="17" font-weight="700" fill="#6ce0c8">OUTSIDE THE DEFAULT SETUP</text>
+<text x="700" y="850" font-size="21" font-weight="400" fill="white">Gmail and Telegram are experimental. Physical ESP32 hardware is planned.</text>
+</g></svg>
