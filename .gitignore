@@ -1,0 +1,22 @@
+﻿# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Local repository backups and test output
+*.bundle
+.pytest_cache/
+.coverage
+
+# Local driver history and SQLite sidecars
+/data/driver_events.sqlite3*
+/data/driver_dashboard.html
+/data/contact_label.txt

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">IntelliDrive system architecture</title>
+<desc id="desc">One webcam feeds MediaPipe eye and head analysis and YOLO phone tracking. The combined pipeline calculates risk, issues warnings and simulates SOS. Local outputs include audio, a live dashboard with virtual hardware, and SQLite history for an offline report.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#527489"/></marker></defs>
+<rect width="1600" height="900" fill="#f2f6f8"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="132" rx="0" fill="#102b40" stroke="none"/>
+<text x="52" y="48" font-size="22" font-weight="700" fill="#6ce0c8">INTELLIDRIVE</text>
+<text x="50" y="103" font-size="46" font-weight="700" fill="white">System architecture</text>
+<text x="1110" y="82" font-size="21" font-weight="400" fill="#d6e8f2">Driver monitoring and emergency assistance</text>
+<text x="50" y="182" font-size="20" font-weight="700" fill="#007568">01    CAPTURE</text>
+<text x="354" y="182" font-size="20" font-weight="700" fill="#007568">02    PERCEPTION</text>
+<text x="780" y="182" font-size="20" font-weight="700" fill="#245eaa">03    DECISIONS</text>
+<text x="1222" y="182" font-size="20" font-weight="700" fill="#a84819">04    LOCAL OUTPUTS</text>
+<rect x="50" y="343" width="242" height="190" rx="16" fill="white" stroke="#cfdee5"/>
+<rect x="70" y="363" width="32" height="5" rx="2" fill="#007568" stroke="none"/>
+<text x="70" y="401" font-size="25" font-weight="700" fill="#102b40">Webcam</text>
+<text x="70" y="435" font-size="20" font-weight="400" fill="#405b70">OpenCV captures</text>
+<text x="70" y="464" font-size="20" font-weight="400" fill="#405b70">one frame stream</text>
+<text x="70" y="493" font-size="20" font-weight="400" fill="#405b70">for all detectors.</text>
+<rect x="354" y="213" width="356" height="290" rx="16" fill="white" stroke="#cfdee5"/>
+<rect x="374" y="233" width="32" height="5" rx="2" fill="#007568" stroke="none"/>
+<text x="374" y="271" font-size="25" font-weight="700" fill="#102b40">Face landmarks</text>
+<text x="374" y="305" font-size="20" font-weight="400" fill="#405b70">MediaPipe runs once per frame.</text>
+<text x="374" y="352" font-size="21" font-weight="700" fill="#007568">Eye monitoring</text>
+<text x="374" y="381" font-size="19" font-weight="400" fill="#405b70">Eye aspect ratio, blinks, PERCLOS</text>
+<text x="374" y="432" font-size="21" font-weight="700" fill="#007568">Head pose</text>
+<text x="374" y="461" font-size="19" font-weight="400" fill="#405b70">Calibrated yaw, pitch and roll</text>
+<rect x="354" y="535" width="356" height="161" rx="16" fill="white" stroke="#cfdee5"/>
+<rect x="374" y="555" width="32" height="5" rx="2" fill="#007568" stroke="none"/>
+<text x="374" y="593" font-size="25" font-weight="700" fill="#102b40">Phone detection</text>
+<text x="374" y="627" font-size="20" font-weight="400" fill="#405b70">YOLOv8n samples alternate</text>
+<text x="374" y="656" font-size="20" font-weight="400" fill="#405b70">frames. The tracker confirms</text>
+<text x="374" y="685" font-size="20" font-weight="400" fill="#405b70">repeated detections.</text>
+<path d="M292 438H322V358H348" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<path d="M322 438V613H348" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="780" y="213" width="372" height="483" rx="16" fill="#e3edf9" stroke="#bccfe7"/>
+<text x="802" y="252" font-size="26" font-weight="700" fill="#245eaa">Combined pipeline</text>
+<text x="802" y="298" font-size="22" font-weight="700" fill="#102b40">Attention score</text>
+<text x="802" y="327" font-size="20" font-weight="400" fill="#405b70">Eye, head and phone signals</text>
+<text x="802" y="353" font-size="20" font-weight="400" fill="#405b70">produce a score from 0 to 100</text>
+<text x="802" y="379" font-size="20" font-weight="400" fill="#405b70">when eyes and pose are reliable.</text>
+<text x="802" y="437" font-size="22" font-weight="700" fill="#102b40">Driver alerts</text>
+<text x="802" y="466" font-size="20" font-weight="400" fill="#405b70">Timed rules prioritize warnings</text>
+<text x="802" y="492" font-size="20" font-weight="400" fill="#405b70">from observations and risk.</text>
+<text x="802" y="550" font-size="22" font-weight="700" fill="#102b40">SOS simulation</text>
+<text x="802" y="579" font-size="20" font-weight="400" fill="#405b70">Closed eyes or critical risk start</text>
+<text x="802" y="605" font-size="20" font-weight="400" fill="#405b70">the timer. Countdown begins at</text>
+<text x="802" y="631" font-size="20" font-weight="400" fill="#405b70">5 s and completes at 10 s of</text>
+<text x="802" y="657" font-size="20" font-weight="400" fill="#405b70">uninterrupted qualifying input.</text>
+<path d="M710 358H774" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<path d="M710 613H774" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="1222" y="213" width="328" height="142" rx="16" fill="white" stroke="#cfdee5"/>
+<rect x="1242" y="233" width="32" height="5" rx="2" fill="#a84819" stroke="none"/>
+<text x="1242" y="271" font-size="25" font-weight="700" fill="#102b40">Live dashboard</text>
+<text x="1242" y="305" font-size="20" font-weight="400" fill="#405b70">Camera, risk and SOS status</text>
+<text x="1242" y="334" font-size="20" font-weight="400" fill="#405b70">Virtual ESP32 LEDs and buzzer</text>
+<path d="M1152 284H1216" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="1222" y="371" width="328" height="137" rx="16" fill="white" stroke="#cfdee5"/>
+<rect x="1242" y="391" width="32" height="5" rx="2" fill="#a84819" stroke="none"/>
+<text x="1242" y="429" font-size="25" font-weight="700" fill="#102b40">Voice alerts</text>
+<text x="1242" y="463" font-size="20" font-weight="400" fill="#405b70">Offline Windows audio</text>
+<text x="1242" y="492" font-size="20" font-weight="400" fill="#405b70">Warnings and SOS prompts</text>
+<path d="M1152 440H1216" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="1222" y="524" width="328" height="172" rx="16" fill="white" stroke="#cfdee5"/>
+<rect x="1242" y="544" width="32" height="5" rx="2" fill="#a84819" stroke="none"/>
+<text x="1242" y="582" font-size="25" font-weight="700" fill="#102b40">Event history</text>
+<text x="1242" y="616" font-size="20" font-weight="400" fill="#405b70">SQLite stores alert outcomes.</text>
+<text x="1242" y="645" font-size="20" font-weight="400" fill="#405b70">Generate an offline HTML</text>
+<text x="1242" y="674" font-size="20" font-weight="400" fill="#405b70">report to review events.</text>
+<path d="M1152 610H1216" stroke="#527489" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="50" y="739" width="1500" height="118" rx="16" fill="#102b40" stroke="none"/>
+<text x="76" y="781" font-size="18" font-weight="700" fill="#6ce0c8">DEFAULT MODE</text>
+<text x="76" y="820" font-size="24" font-weight="700" fill="white">Local simulation only</text>
+<text x="416" y="781" font-size="18" font-weight="700" fill="#6ce0c8">OPTIONAL SERVICES</text>
+<text x="416" y="820" font-size="21" font-weight="400" fill="white">Gmail and Telegram require separate setup.</text>
+<text x="1018" y="781" font-size="18" font-weight="700" fill="#6ce0c8">FUTURE HARDWARE</text>
+<text x="1018" y="820" font-size="21" font-weight="400" fill="white">Physical ESP32, LEDs and buzzer</text>
+</g></svg>

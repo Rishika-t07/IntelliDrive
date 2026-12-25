@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900"><title>IntelliDrive emergency SOS decision flow</title><defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#507083"/></marker></defs><g font-family="Segoe UI, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#f2f6f8" stroke="none"/>
+<rect x="0" y="0" width="1600" height="132" rx="0" fill="#102b40" stroke="none"/>
+<text x="52" y="48" font-size="22" font-weight="700" fill="#6ce0c8">INTELLIDRIVE</text>
+<text x="50" y="103" font-size="46" font-weight="700" fill="white">Emergency SOS decision flow</text>
+<text x="1170" y="80" font-size="23" font-weight="400" fill="#d6e8f2">Per frame   /   Local simulation</text>
+<text x="50" y="190" font-size="19" font-weight="700" fill="#007568">01    CHECK TRACKING</text>
+<path d="M206 214l150 94 -150 94 -150 -94Z" fill="#e3edf9" stroke="#8aaed2" stroke-width="2"/>
+<text x="206" y="288" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">Valid eye state</text>
+<text x="206" y="315" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">and gap at most</text>
+<text x="206" y="342" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">0.75 s?</text>
+<path d="M356 308h76" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#tip)"/>
+<text x="391" y="294" font-size="17" font-weight="700" fill="#007568" text-anchor="middle">YES</text>
+<path d="M206 402V464" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#tip)"/>
+<text x="219" y="441" font-size="17" font-weight="700" fill="#a84819">NO</text>
+<rect x="50" y="468" width="312" height="248" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="70" y="509" font-size="23" font-weight="700" fill="#102b40">Pause or interrupt</text>
+<text x="70" y="548" font-size="19" font-weight="400" fill="#405b70">Brief uncertainty pauses</text>
+<text x="70" y="576" font-size="19" font-weight="400" fill="#405b70">the active timer. Missing</text>
+<text x="70" y="604" font-size="19" font-weight="400" fill="#405b70">time never counts.</text>
+<text x="70" y="632" font-size="19" font-weight="400" fill="#405b70"></text>
+<text x="70" y="660" font-size="19" font-weight="400" fill="#405b70">A gap over 0.75 s clears</text>
+<text x="70" y="688" font-size="19" font-weight="400" fill="#405b70">pending progress.</text>
+<text x="429" y="190" font-size="19" font-weight="700" fill="#007568">02    CHECK RISK</text>
+<path d="M585 214l150 94 -150 94 -150 -94Z" fill="#e3edf9" stroke="#8aaed2" stroke-width="2"/>
+<text x="585" y="288" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">Both eyes closed</text>
+<text x="585" y="315" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">or risk level</text>
+<text x="585" y="342" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">CRITICAL?</text>
+<path d="M735 308h76" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#tip)"/>
+<text x="770" y="294" font-size="17" font-weight="700" fill="#007568" text-anchor="middle">YES</text>
+<path d="M585 402V464" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#tip)"/>
+<text x="598" y="441" font-size="17" font-weight="700" fill="#a84819">NO</text>
+<rect x="429" y="468" width="312" height="248" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="449" y="509" font-size="23" font-weight="700" fill="#102b40">Check recovery</text>
+<text x="449" y="548" font-size="19" font-weight="400" fill="#405b70">Discard episodes under 1 s.</text>
+<text x="449" y="576" font-size="19" font-weight="400" fill="#405b70">Otherwise pause the timer.</text>
+<text x="449" y="604" font-size="19" font-weight="400" fill="#405b70"></text>
+<text x="449" y="632" font-size="19" font-weight="400" fill="#405b70">After 1 s of recovery, reset.</text>
+<text x="449" y="660" font-size="19" font-weight="400" fill="#405b70">If risk returns sooner,</text>
+<text x="449" y="688" font-size="19" font-weight="400" fill="#405b70">resume the remaining time.</text>
+<text x="808" y="190" font-size="19" font-weight="700" fill="#007568">03    CHECK EPISODE</text>
+<path d="M964 214l150 94 -150 94 -150 -94Z" fill="#e3edf9" stroke="#8aaed2" stroke-width="2"/>
+<text x="964" y="288" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">SOS already</text>
+<text x="964" y="315" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">simulated or</text>
+<text x="964" y="342" font-size="20" font-weight="700" fill="#102b40" text-anchor="middle">acknowledged?</text>
+<path d="M1114 308h62" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#tip)"/>
+<text x="1149" y="294" font-size="17" font-weight="700" fill="#007568" text-anchor="middle">NO</text>
+<path d="M964 402V464" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#tip)"/>
+<text x="977" y="441" font-size="17" font-weight="700" fill="#a84819">YES</text>
+<rect x="808" y="468" width="312" height="248" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="828" y="509" font-size="23" font-weight="700" fill="#102b40">Prevent repeats</text>
+<text x="828" y="548" font-size="19" font-weight="400" fill="#405b70">Keep the current outcome.</text>
+<text x="828" y="576" font-size="19" font-weight="400" fill="#405b70">Do not start another timer</text>
+<text x="828" y="604" font-size="19" font-weight="400" fill="#405b70">during the same episode.</text>
+<text x="828" y="632" font-size="19" font-weight="400" fill="#405b70"></text>
+<text x="828" y="660" font-size="19" font-weight="400" fill="#405b70">Tracking loss alone cannot</text>
+<text x="828" y="688" font-size="19" font-weight="400" fill="#405b70">rearm the simulation.</text>
+<text x="1180" y="190" font-size="19" font-weight="700" fill="#007568">04    COUNT QUALIFYING TIME</text>
+<rect x="1180" y="229" width="370" height="129" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="1200" y="268" font-size="23" font-weight="700" fill="#007568">0 s    Start timer</text>
+<text x="1200" y="304" font-size="19" font-weight="400" fill="#405b70">Count only critical readings.</text>
+<text x="1200" y="331" font-size="19" font-weight="400" fill="#405b70">Exclude pauses from elapsed time.</text>
+<path d="M1365 358V394" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#tip)"/>
+<rect x="1180" y="398" width="370" height="145" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="1200" y="437" font-size="23" font-weight="700" fill="#245eaa">5 s    Begin countdown</text>
+<text x="1200" y="473" font-size="19" font-weight="400" fill="#405b70">Play the prompt and show time left.</text>
+<text x="1200" y="500" font-size="19" font-weight="400" fill="#405b70">Space cancels a pending SOS</text>
+<text x="1200" y="527" font-size="19" font-weight="400" fill="#405b70">without increasing the count.</text>
+<path d="M1365 543V582" fill="none" stroke="#507083" stroke-width="2.6" marker-end="url(#tip)"/>
+<text x="1384" y="569" font-size="17" font-weight="600" fill="#405b70">If still active</text>
+<rect x="1180" y="586" width="370" height="130" rx="16" fill="white" stroke="#cbdbe4"/>
+<text x="1200" y="625" font-size="23" font-weight="700" fill="#a84819">10 s    Simulate SOS</text>
+<text x="1200" y="661" font-size="19" font-weight="400" fill="#405b70">Add one to the session count.</text>
+<text x="1200" y="688" font-size="19" font-weight="400" fill="#405b70">Log the outcome and play audio.</text>
+<rect x="50" y="756" width="1500" height="104" rx="16" fill="#102b40" stroke="none"/>
+<text x="76" y="797" font-size="18" font-weight="700" fill="#6ce0c8">EYE CLOSURE</text>
+<text x="76" y="831" font-size="21" font-weight="400" fill="white">Both eyes closed can trigger SOS even without an attention score.</text>
+<text x="858" y="797" font-size="18" font-weight="700" fill="#6ce0c8">DEFAULT MODE</text>
+<text x="858" y="831" font-size="21" font-weight="400" fill="white">The simulation sends no messages and makes no calls.</text>
+</g></svg>

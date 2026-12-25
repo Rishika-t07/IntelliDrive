@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IntelliDrive · Driver analytics</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#152b40;font:15px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#10293c;color:white;border-bottom:4px solid #40d0b4}
+main,header div{width:min(1120px,94%);margin:auto}
+header div,.heading,.bar,.filters{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header div{padding:17px 0}header strong{font-size:21px;letter-spacing:-.5px}
+header span{color:#c4d7e2;font-size:13px}header b{color:#63e2c5}
+h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1px;margin:0}h2{font-size:18px;margin:0 0 16px}
+.heading{margin:26px 0 18px}select,button{font:inherit;color:inherit;border:1px solid #ccd7df;border-radius:8px;background:white;padding:8px 12px;cursor:pointer}
+button:hover{background:#e2f5f2}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:16px}
+article,section{background:white;border:1px solid #dbe4e9;border-radius:14px;padding:20px;box-shadow:0 3px 8px #193d5711}
+article strong{display:block;font-size:32px;line-height:1.35}small,footer,th{color:#53697c;font-size:13px}
+.charts{grid-template-columns:1.3fr 1fr}.bar{margin-top:10px;font-size:14px}
+progress{display:block;width:100%;height:8px;appearance:none;margin-top:5px;border:0;background:#edf2f5;border-radius:5px;overflow:hidden}
+progress::-webkit-progress-bar{background:#edf2f5}progress::-webkit-progress-value{background:var(--color)}
+progress::-moz-progress-bar{background:var(--color)}
+.scroll{overflow:auto;max-height:480px}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}
+th{position:sticky;top:0;background:#f3f6f8}th,td{padding:11px;border-bottom:1px solid #e7edf1}
+td:last-child{text-transform:capitalize;font-weight:600}tr:hover{background:#f7fafb}
+.recovered{color:#087563}.interrupted{color:#9b5403}.open{color:#315cad}
+footer{padding:18px 0 30px}#empty{text-align:center;padding:24px}
+@media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.charts{grid-template-columns:1fr}article,section{padding:14px}.filters{justify-content:flex-start}}
+</style>
+<header><div><strong>Intelli<b>Drive</b></strong><span>Local snapshot · __STAMP__</span></div></header>
+<main>
+<div class="heading"><h1>Driver analytics</h1><div class="filters">
+<select id="date" aria-label="Event date"><option value="">All dates</option></select>
+<select id="type" aria-label="Event type"><option value="">All event types</option></select>
+<select id="outcome" aria-label="Outcome"><option value="">All outcomes</option></select>
+<button id="reset">Reset</button></div></div>
+<section style="margin-bottom:16px;border-left:5px solid #088878" aria-live="polite">
+<strong id="sos"></strong> · Simulation history<br><small id="sosDetails"></small>
+</section>
+<div class="grid" aria-live="polite">
+<article>Events<strong id="total"></strong><small>Overlaps counted separately</small></article>
+<article>Recovered<strong class="recovered" id="recovered"></strong><small>Condition cleared</small></article>
+<article>Interrupted<strong class="interrupted" id="interrupted"></strong><small>Recovery unconfirmed</small></article>
+<article>Mean alert score<strong id="score"></strong><small id="coverage"></small></article>
+</div>
+<div class="grid charts">
+<section><h2>Events by type</h2><div id="types"></div></section>
+<section><h2>Risk at alert onset</h2><div id="risks"></div></section>
+</div>
+<section><h2>Event history</h2><div class="scroll"><table>
+<thead><tr><th>Local time</th><th>Event</th><th>Score / 100</th><th>Risk</th><th>Duration</th><th>Outcome</th></tr></thead>
+<tbody id="history"></tbody></table></div><div id="empty" hidden>No events match this selection.</div></section>
+<footer>Scores represent alert onset only. Missing scores are excluded from the mean. Open events have no recorded end.
+Simulated countdowns are tests. This report does not track message delivery.
+Run python -m ai_engine.analytics again to refresh this snapshot.</footer>
+</main>
+<script type="application/json" id="data">__ROWS__</script>
+<script>
+const el=id=>document.getElementById(id);
+const events=JSON.parse(el("data").textContent);
+const filters={date:e=>e[0].slice(0,10),type:e=>e[1],outcome:e=>e[5]};
+for(const [id,get] of Object.entries(filters)){
+  for(const value of new Set(events.map(get))) el(id).add(new Option(value,value));
+  el(id).onchange=refresh;
+}
+el("reset").onclick=()=>{for(const id of Object.keys(filters))el(id).selectedIndex=0;refresh()};
+function chart(id,labels){
+  const box=el(id), counts=new Map();
+  box.replaceChildren();
+  for(const label of labels) counts.set(label,(counts.get(label)||0)+1);
+  if(!labels.length) box.textContent="No events to display.";
+  for(const [label,n] of [...counts].sort((a,b)=>b[1]-a[1])){
+    const line=document.createElement("div"), count=document.createElement("b");
+    line.className="bar";line.textContent=label;count.textContent=n;line.append(count);
+    const bar=document.createElement("progress");
+    bar.max=labels.length;bar.value=n;bar.setAttribute("aria-label",label);
+    bar.style.setProperty("--color",id==="types"?"#088878":
+      ({LOW:"#088878",MODERATE:"#dc9a22",HIGH:"#cc5738",CRITICAL:"#ae294a"}[label]||"#8697aa"));
+    box.append(line,bar);
+  }
+}
+function refresh(){
+  const rows=events.filter(e=>Object.entries(filters).every(([id,get])=>!el(id).value||get(e)===el(id).value));
+  el("total").textContent=rows.length;
+  const countdowns=rows.filter(e=>e[1]==="Emergency countdown (simulation)");
+  const completed=countdowns.filter(e=>e[5]==="simulated");
+  el("sos").textContent="Simulated SOS completed: "+completed.length;
+  el("sosDetails").textContent="Countdowns in selection: "+countdowns.length+
+    (countdowns.length?" · Latest countdown started "+countdowns[0][0]+" · Outcome: "+countdowns[0][5]:"");
+  for(const key of ["recovered","interrupted"])el(key).textContent=rows.filter(e=>e[5]===key).length;
+  const scores=rows.map(e=>e[2]).filter(Number.isFinite);
+  el("score").textContent=scores.length?(scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1):"—";
+  el("coverage").textContent=scores.length+" of "+rows.length+" events scored";
+  chart("types",rows.map(e=>e[1]));chart("risks",rows.map(e=>e[3]??"Unavailable"));
+  el("history").replaceChildren();el("empty").hidden=rows.length>0;
+  for(const [start,type,score,risk,duration,outcome] of rows){
+    const row=el("history").insertRow();
+    for(const value of [start,type,score??"—",risk??"—",duration==null?"—":duration.toFixed(1)+" s",outcome]){
+      row.insertCell().textContent=value;
+    }
+    row.lastChild.className=outcome;
+  }
+}
+refresh();
+</script></html>
