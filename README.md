@@ -14,6 +14,11 @@ No Gmail account, Telegram bot or physical board is required.
 
 [Run the monitor](#start-monitoring) · [Set up Python](#set-up-a-new-windows-environment) · [Project report](#project-report) · [Repository guide](#repository-guide)
 
+## Project Contributors
+
+- [Rishika Jain](https://github.com/Rishika-t07)
+- [Jeevankumar](https://github.com/jeevankumargummala2006-blip)
+
 ## What the prototype does
 
 | Feature | How it works |
